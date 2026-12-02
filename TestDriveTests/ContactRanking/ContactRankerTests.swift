@@ -27,6 +27,12 @@ struct ContactRankerTests {
     }
 
     @Test
+    func `a number with no digits is not a way to reach`() {
+        let contact = makeContact(first: "Jamie", last: "Lee", phones: ["()"])
+        #expect(ranker.exclusionReason(for: contact) == .noWayToReach)
+    }
+
+    @Test
     func `an organization card is excluded`() {
         let contact = makeContact(
             first: "Joe's", last: "Plumbing", phones: ["3125550142"], isOrganization: true

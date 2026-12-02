@@ -65,7 +65,7 @@ nonisolated extension Contact {
 
     /// Whether the contact has any phone number or email.
     fileprivate var hasWayToReach: Bool {
-        !phoneNumbers.isEmpty || !usableEmails.isEmpty
+        phoneNumbers.contains { !PhoneNumberRules.digits(in: $0).isEmpty } || !usableEmails.isEmpty
     }
 
     /// Whether the contact has a given or family name.
