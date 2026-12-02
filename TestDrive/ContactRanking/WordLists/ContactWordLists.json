@@ -1,0 +1,32 @@
+{
+  "blocklistWords": [
+    "rip",
+    "r.i.p",
+    "in memory",
+    "in loving memory",
+    "the late",
+    "deceased",
+    "fallen",
+    "ex",
+    "blocked",
+    "do not answer",
+    "don't answer"
+  ],
+  "blocklistEmoji": ["🪦", "⚰️", "⚱️", "🕊️"],
+  "kinWords": [
+    "mom", "mother", "mama", "mum", "dad", "father", "papa", "grandma", "grandpa", "granny", "nana",
+    "sis", "sister", "bro", "brother", "hubby", "husband", "wife", "wifey", "aunt", "uncle", "cousin",
+    "son", "daughter",
+    "mamá", "papá", "abuela", "abuelo", "hermana", "hermano", "tía", "tío", "hijo", "hija",
+    "esposo", "esposa", "primo", "prima"
+  ],
+  "businessWords": [
+    "plumber", "plumbing", "contractor", "electrician", "hvac", "roofing", "dentist", "doctor", "dr",
+    "realtor", "attorney", "lawyer", "mechanic", "towing", "landscaping", "cleaning", "handyman",
+    "insurance", "pharmacy", "llc", "inc", "corp", "ltd", "salon", "spa", "clinic", "office",
+    "front desk", "dispatch", "support", "customer service", "restaurant", "pizza"
+  ],
+  "roleBasedEmailPrefixes": [
+    "info", "support", "sales", "admin", "contact", "office", "billing", "help", "hello", "noreply"
+  ]
+}
