@@ -7,6 +7,7 @@ struct ContactListView: View {
     // MARK: - Variables
 
     @State private var viewModel: ContactListViewModel
+    @State private var isShowingMyDetails = false
     @Environment(\.openURL) private var openURL
 
     // MARK: - Initializer
@@ -23,6 +24,16 @@ struct ContactListView: View {
         NavigationStack {
             content
                 .navigationTitle("Contacts")
+                .toolbar {
+                    Button("My Details", systemImage: "person.crop.circle") {
+                        isShowingMyDetails = true
+                    }
+                }
+        }
+        .sheet(isPresented: $isShowingMyDetails) {
+            MyDetailsView(profile: viewModel.profile) { profile in
+                Task { await viewModel.updateProfile(profile) }
+            }
         }
         .task {
             await viewModel.start()
@@ -87,6 +98,8 @@ struct ContactListView: View {
 
     private var RankedList: some View {
         List {
+            OwnCardSection
+
             Section {
                 ForEach(viewModel.rankedContacts) { ranked in
                     ContactRow(ranked: ranked)
@@ -106,6 +119,27 @@ struct ContactListView: View {
         }
     }
 
+    private var OwnCardSection: some View {
+        Section {
+            if viewModel.ownCardReport.ownCardCount == 0 {
+                Text("Own card not found. \(viewModel.profileSummary)")
+            } else if viewModel.ownCardReport.relations.isEmpty {
+                Text("Own card found, but it has no related names.")
+            } else {
+                ForEach(viewModel.ownCardReport.relations) { relation in
+                    VStack(alignment: .leading) {
+                        Text("\(relation.label): \(relation.name)")
+                        Text(relationDetail(relation))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        } header: {
+            Text("Own card")
+        }
+    }
+
     private func ContactRow(ranked: RankedContact) -> some View {
         HStack {
             VStack(alignment: .leading) {
@@ -113,6 +147,9 @@ struct ContactListView: View {
                 Text(subtitle(for: ranked.contact))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                Text(reasons(for: ranked))
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -134,6 +171,16 @@ struct ContactListView: View {
 
     private var summary: String {
         "\(viewModel.rankedContacts.count) suggested · \(viewModel.excludedCount) hidden"
+    }
+
+    private func relationDetail(_ relation: OwnCardReport.Relation) -> String {
+        let label = relation.isFamilyLabel ? "Family label" : "Not a family label"
+        return "\(label) · matches \(relation.matchCount) contact\(relation.matchCount == 1 ? "" : "s")"
+    }
+
+    /// The rules that gave the contact its score, such as "Photo +10 · Business −40".
+    private func reasons(for ranked: RankedContact) -> String {
+        ranked.components.isEmpty ? "No rules applied" : ranked.components.map(\.summary).joined(separator: " · ")
     }
 
     private func subtitle(for contact: Contact) -> String {

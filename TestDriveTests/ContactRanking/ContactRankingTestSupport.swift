@@ -13,7 +13,8 @@ func makeContact(
     organizationName: String = "",
     isOrganization: Bool = false,
     hasPhoto: Bool = false,
-    birthday: DateComponents? = nil
+    birthday: DateComponents? = nil,
+    relations: [ContactRelation] = []
 ) -> Contact {
     Contact(
         contactId: id,
@@ -26,6 +27,15 @@ func makeContact(
         isOrganization: isOrganization,
         phoneLabels: phoneLabels,
         hasPhoto: hasPhoto,
-        birthday: birthday
+        birthday: birthday,
+        relations: relations
     )
+}
+
+extension ContactWordLists {
+
+    /// The shipped lists for English plus the given languages, whatever the device's language settings are.
+    static func testing(_ languageCodes: [String] = []) -> ContactWordLists {
+        try! load(languageCodes: languageCodes)
+    }
 }

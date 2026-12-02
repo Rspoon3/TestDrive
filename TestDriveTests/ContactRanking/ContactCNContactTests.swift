@@ -19,6 +19,10 @@ struct ContactCNContactTests {
         ]
         cnContact.emailAddresses = [CNLabeledValue(label: CNLabelHome, value: "sarah@example.com" as NSString)]
         cnContact.birthday = DateComponents(month: 4, day: 12)
+        cnContact.contactRelations = [
+            CNLabeledValue(label: CNLabelContactRelationSister, value: CNContactRelation(name: "Jane Smith")),
+            CNLabeledValue(label: nil, value: CNContactRelation(name: "Pat")),
+        ]
 
         let contact = Contact(cnContact: cnContact)
 
@@ -33,6 +37,10 @@ struct ContactCNContactTests {
         #expect(contact.phoneLabels == [CNLabelPhoneNumberMobile, nil])
         #expect(contact.emailAddresses == ["sarah@example.com"])
         #expect(contact.birthday == DateComponents(month: 4, day: 12))
+        #expect(contact.relations == [
+            ContactRelation(label: CNLabelContactRelationSister, name: "Jane Smith"),
+            ContactRelation(label: nil, name: "Pat"),
+        ])
     }
 
     @Test
@@ -47,6 +55,7 @@ struct ContactCNContactTests {
         #expect(contact.birthday == nil)
         #expect(contact.phoneNumbers.isEmpty)
         #expect(contact.emailAddresses.isEmpty)
+        #expect(contact.relations.isEmpty)
     }
 
     @Test
@@ -54,10 +63,11 @@ struct ContactCNContactTests {
         let keys = SystemContactsProvider.keysToFetch.compactMap { $0 as? String }
 
         #expect(keys.contains(CNContactImageDataAvailableKey))
+        #expect(keys.contains(CNContactRelationsKey))
         #expect(!keys.contains(CNContactImageDataKey))
         #expect(!keys.contains(CNContactThumbnailImageDataKey))
         #expect(!keys.contains(CNContactNoteKey))
-        #expect(keys.count == 9)
+        #expect(keys.count == 10)
     }
 
     @Test

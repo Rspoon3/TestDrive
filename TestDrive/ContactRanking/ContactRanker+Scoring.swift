@@ -4,26 +4,25 @@ import Foundation
 
 nonisolated extension ContactRanker {
 
-    /// The sum of every boost and penalty that applies to the contact.
-    func score(for contact: Contact, isKin: Bool) -> Int {
-        var score = 0
+    /// Every boost and penalty that applies to the contact, in the order the rules run.
+    func scoreComponents(for contact: Contact, isKin: Bool) -> [ScoreComponent] {
+        let applied: [(ScoreComponent, Bool)] = [
+            (.kinWord, isKin),
+            (.photo, contact.hasPhoto),
+            (.birthday, contact.birthday != nil),
+            (.mobileNumber, hasMobileNumber(contact)),
+            (.sameLastName, sharesLastName(contact)),
+            (.businessSignal, hasBusinessSignal(contact)),
+            (.thinName, !isKin && hasThinName(contact)),
+            (.contextTag, hasContextTag(contact)),
+        ]
 
-        if isKin { score += ContactRankingScore.kinWord }
-        if contact.hasPhoto { score += ContactRankingScore.hasPhoto }
-        if contact.birthday != nil { score += ContactRankingScore.hasBirthday }
-        if hasMobileNumber(contact) { score += ContactRankingScore.hasMobileNumber }
-        if sharesLastName(contact) { score += ContactRankingScore.sameLastName }
-
-        if hasBusinessSignal(contact) { score += ContactRankingScore.businessSignal }
-        if hasThinName(contact) { score += ContactRankingScore.thinName }
-        if hasContextTag(contact) { score += ContactRankingScore.contextTag }
-
-        return score
+        return applied.filter(\.1).map(\.0)
     }
 
     /// Whether the name or nickname has a kin word.
     func hasKinWord(_ contact: Contact) -> Bool {
-        ContactWordLists.kin.matches(contact.nameText)
+        wordLists.kin.matches(contact.nameText)
     }
 
     // MARK: - Private Helpers
@@ -42,16 +41,16 @@ nonisolated extension ContactRanker {
     /// Whether the name or organization has a business word, or an email is role-based like `info@`.
     private func hasBusinessSignal(_ contact: Contact) -> Bool {
         let text = NormalizedText([contact.firstName, contact.lastName, contact.nickname, contact.organizationName])
-        return ContactWordLists.business.matches(text) || contact.usableEmails.contains(where: isRoleBasedEmail)
+        return wordLists.business.matches(text) || contact.usableEmails.contains(where: isRoleBasedEmail)
     }
 
     private func isRoleBasedEmail(_ email: String) -> Bool {
         let localPart = email.split(separator: "@", maxSplits: 1).first.map(String.init) ?? ""
         let symbolsRemoved = localPart.filter { $0.isLetter || $0.isNumber }
-        return ContactWordLists.roleBasedEmailPrefixes.contains(symbolsRemoved)
+        return wordLists.roleBasedEmailPrefixes.contains(symbolsRemoved)
     }
 
-    /// Whether there is no last name, or a one-letter last name like "Mike S.".
+    /// Whether there is no last name, or a one-letter last name like "Mike S.", which kin never get since "Mom" has none.
     private func hasThinName(_ contact: Contact) -> Bool {
         contact.lastName.filter(\.isLetter).count <= 1
     }

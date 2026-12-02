@@ -10,7 +10,7 @@ struct ContactRankerTests {
         emailAddresses: ["Me@Example.com"]
     )
 
-    private var ranker: ContactRanker { ContactRanker(me: me) }
+    private var ranker: ContactRanker { ContactRanker(me: me, wordLists: .testing()) }
 
     // MARK: - Exclusions
 
@@ -64,7 +64,7 @@ struct ContactRankerTests {
 
     @Test
     func `a short number is not matched against an empty own phone`() {
-        let noPhoneRanker = ContactRanker(me: UserProfile(lastName: "Lee"))
+        let noPhoneRanker = ContactRanker(me: UserProfile(lastName: "Lee"), wordLists: .testing())
         let contact = makeContact(first: "Sam", last: "Lee", phones: ["5550100"])
         #expect(noPhoneRanker.exclusionReason(for: contact) == nil)
     }
@@ -171,14 +171,34 @@ struct ContactRankerTests {
     // MARK: - Boosts
 
     @Test
-    func `a kin word is worth 50 and is detected in accented Spanish`() {
+    func `a kin word is worth 50`() {
         let mom = ranker.rankedContact(for: makeContact(first: "Mom", last: "Lee", phones: ["3125550142"]))
-        let mama = ranker.rankedContact(for: makeContact(first: "Mam\u{E1}", last: "Lee", phones: ["3125550142"]))
-        let tia = ranker.rankedContact(for: makeContact(first: "T\u{ED}a", last: "Lee", phones: ["3125550142"]))
         #expect(mom?.isKin == true)
-        #expect(mama?.isKin == true)
-        #expect(tia?.isKin == true)
         #expect(mom?.score == 50)
+    }
+
+    @Test
+    func `Spanish kin words only count when the user prefers Spanish`() {
+        let spanishRanker = ContactRanker(me: me, wordLists: .testing(["es"]))
+        let abuela = makeContact(first: "Abuela", last: "Lee", phones: ["3125550142"])
+        let tia = makeContact(first: "T\u{ED}a", last: "Lee", phones: ["3125550142"])
+
+        #expect(spanishRanker.rankedContact(for: abuela)?.isKin == true)
+        #expect(spanishRanker.rankedContact(for: tia)?.isKin == true)
+        #expect(ranker.rankedContact(for: abuela)?.isKin == false)
+    }
+
+    @Test
+    func `the name Tia is not kin for an English speaker`() {
+        let tia = makeContact(first: "Tia", last: "Aunkst", phones: ["3125550142"])
+        #expect(ranker.rankedContact(for: tia)?.isKin == false)
+    }
+
+    @Test
+    func `English kin words still count when the user prefers Spanish`() {
+        let spanishRanker = ContactRanker(me: me, wordLists: .testing(["es"]))
+        let mom = makeContact(first: "Mom", last: "Lee", phones: ["3125550142"])
+        #expect(spanishRanker.rankedContact(for: mom)?.isKin == true)
     }
 
     @Test
@@ -212,14 +232,14 @@ struct ContactRankerTests {
 
     @Test
     func `an empty last name never matches an empty own last name`() {
-        let noNameRanker = ContactRanker(me: UserProfile(lastName: ""))
+        let noNameRanker = ContactRanker(me: UserProfile(lastName: ""), wordLists: .testing())
         let contact = makeContact(first: "Mike", last: "", phones: ["3125550142"])
         #expect(noNameRanker.rankedContact(for: contact)?.score == -10)
     }
 
     @Test
     func `the shared surname ignores case and accents`() {
-        let accented = ContactRanker(me: UserProfile(lastName: "Mu\u{F1}oz"))
+        let accented = ContactRanker(me: UserProfile(lastName: "Mu\u{F1}oz"), wordLists: .testing())
         let contact = makeContact(first: "Ana", last: "MUNOZ", phones: ["3125550142"])
         #expect(accented.rankedContact(for: contact)?.score == 10)
     }

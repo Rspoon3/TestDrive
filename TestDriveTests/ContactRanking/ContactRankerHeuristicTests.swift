@@ -6,7 +6,8 @@ import Testing
 struct ContactRankerHeuristicTests {
 
     private let ranker = ContactRanker(
-        me: UserProfile(lastName: "Witherspoon", phoneNumbers: ["3125550199"], emailAddresses: ["me@example.com"])
+        me: UserProfile(lastName: "Witherspoon", phoneNumbers: ["3125550199"], emailAddresses: ["me@example.com"]),
+        wordLists: .testing()
     )
 
     /// Mid-ranked filler, so "top" and "last" mean something.

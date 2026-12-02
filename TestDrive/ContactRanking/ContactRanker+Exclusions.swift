@@ -33,10 +33,8 @@ nonisolated extension ContactRanker {
         return nil
     }
 
-    // MARK: - Private Helpers
-
     /// Whether a phone or email on the contact matches the user's own, since iOS has no "me card" API.
-    private func isOwnCard(_ contact: Contact) -> Bool {
+    func isOwnCard(_ contact: Contact) -> Bool {
         let phoneKeys = contact.phoneNumbers.map(PhoneNumberRules.matchKey(for:))
         if !ownPhoneKeys.isDisjoint(with: phoneKeys) {
             return true
@@ -48,7 +46,7 @@ nonisolated extension ContactRanker {
     /// Whether the name or nickname has a blocklisted word or memorial emoji.
     private func hasMemorialOrNegativeLabel(_ contact: Contact) -> Bool {
         let text = contact.nameText
-        return ContactWordLists.blocklist.matches(text) || text.containsAny(of: ContactWordLists.blocklistEmoji)
+        return wordLists.blocklist.matches(text) || text.containsAny(of: wordLists.blocklistEmoji)
     }
 }
 

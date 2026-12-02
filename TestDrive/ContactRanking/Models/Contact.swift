@@ -33,6 +33,9 @@ nonisolated struct Contact: Sendable, Encodable, Identifiable {
     /// The contact's birthday, if there is one.
     let birthday: DateComponents?
 
+    /// The related names on the card, such as "sister: Jane Smith".
+    let relations: [ContactRelation]
+
     var id: String { contactId }
 
     /// Creates a contact.
@@ -50,7 +53,8 @@ nonisolated struct Contact: Sendable, Encodable, Identifiable {
         isOrganization: Bool = false,
         phoneLabels: [String?] = [],
         hasPhoto: Bool? = nil,
-        birthday: DateComponents? = nil
+        birthday: DateComponents? = nil,
+        relations: [ContactRelation] = []
     ) {
         self.contactId = contactId
         self.firstName = firstName
@@ -66,6 +70,7 @@ nonisolated struct Contact: Sendable, Encodable, Identifiable {
         self.phoneLabels = phoneLabels
         self.hasPhoto = hasPhoto ?? (thumbnailImageData != nil)
         self.birthday = birthday
+        self.relations = relations
     }
 
     /// The keys sent to the sync API, which leave out the thumbnail and every ranking field.

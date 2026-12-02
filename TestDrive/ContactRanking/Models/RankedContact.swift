@@ -6,11 +6,18 @@ nonisolated struct RankedContact: Sendable, Identifiable {
     /// The ranked contact.
     let contact: Contact
 
-    /// Whether the name or nickname has a kin word, which puts the contact first.
-    let isKin: Bool
+    /// The boosts and penalties that applied, in the order the rules run.
+    let components: [ScoreComponent]
+
+    /// Whether the contact is kin, which puts it first.
+    var isKin: Bool {
+        components.contains(.kinWord)
+    }
 
     /// The sum of every boost and penalty.
-    let score: Int
+    var score: Int {
+        components.map(\.points).reduce(0, +)
+    }
 
     var id: String { contact.id }
 

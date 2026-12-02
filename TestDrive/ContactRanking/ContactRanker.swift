@@ -12,8 +12,15 @@ nonisolated struct ContactRanker: Sendable {
     /// The user's emails, trimmed and lowercased.
     let ownEmails: Set<String>
 
+    /// The word lists for English and the user's other preferred languages.
+    let wordLists: ContactWordLists
+
     /// Creates a ranker for the given user.
-    init(me: UserProfile) {
+    /// - Parameters:
+    ///   - me: The user's own details.
+    ///   - wordLists: The word lists to match against, which default to the user's preferred languages.
+    init(me: UserProfile, wordLists: ContactWordLists = .current) {
+        self.wordLists = wordLists
         ownLastName = Self.folded(me.lastName)
         ownPhoneKeys = Set(
             me.phoneNumbers
@@ -24,20 +31,27 @@ nonisolated struct ContactRanker: Sendable {
     }
 
     /// Drops the excluded contacts and orders the rest: kin first, then by score, then by name.
+    ///
+    /// The user's own card is found among the contacts, and the family it lists as related names count as kin.
     func rank(_ contacts: [Contact]) -> [RankedContact] {
-        contacts
-            .compactMap(rankedContact(for:))
+        let kinRelations = KinRelations(ownCards: contacts.filter(isOwnCard), wordLists: wordLists)
+
+        return contacts
+            .compactMap { rankedContact(for: $0, kinRelations: kinRelations) }
             .sorted(by: RankedContact.displayOrder)
     }
 
     /// The contact with its score, or `nil` when an exclusion drops it.
-    func rankedContact(for contact: Contact) -> RankedContact? {
+    /// - Parameters:
+    ///   - contact: The contact to score.
+    ///   - kinRelations: The family named on the user's own card.
+    func rankedContact(for contact: Contact, kinRelations: KinRelations = KinRelations()) -> RankedContact? {
         guard exclusionReason(for: contact) == nil else {
             return nil
         }
 
-        let kin = hasKinWord(contact)
-        return RankedContact(contact: contact, isKin: kin, score: score(for: contact, isKin: kin))
+        let kin = hasKinWord(contact) || kinRelations.matches(contact)
+        return RankedContact(contact: contact, components: scoreComponents(for: contact, isKin: kin))
     }
 
     // MARK: - Helpers

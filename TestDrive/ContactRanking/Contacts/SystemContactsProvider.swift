@@ -14,6 +14,7 @@ nonisolated struct SystemContactsProvider: ContactsProviding {
         CNContactEmailAddressesKey as CNKeyDescriptor,
         CNContactImageDataAvailableKey as CNKeyDescriptor,
         CNContactBirthdayKey as CNKeyDescriptor,
+        CNContactRelationsKey as CNKeyDescriptor,
     ]
 
     func authorizationStatus() -> CNAuthorizationStatus {

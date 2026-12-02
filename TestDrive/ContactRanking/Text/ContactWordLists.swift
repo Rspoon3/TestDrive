@@ -2,27 +2,114 @@ import Foundation
 
 /// The word lists the heuristic matches against, loaded from `WordLists/ContactWordLists.json`.
 ///
-/// These are data, so tuning them never touches the logic.
-nonisolated enum ContactWordLists {
+/// These are data, so tuning them never touches the logic. English is always used, and the lists for
+/// any other language only apply when the user prefers that language.
+nonisolated struct ContactWordLists: Sendable {
+
+    /// The language that is always used.
+    static let defaultLanguageCode = "en"
 
     /// Memorial or negative words, matched as whole words in the name or nickname.
-    static let blocklist = WordList(contents.blocklistWords)
+    ///
+    /// Not tied to a language, because missing a memorial contact is worse than dropping a good one.
+    let blocklist: WordList
 
     /// Memorial emoji, matched anywhere in the name or nickname.
     ///
     /// Only the first scalar of each emoji is kept, so a shared variation selector can't match other emoji.
-    static let blocklistEmoji: Set<Unicode.Scalar> = Set(
-        contents.blocklistEmoji.compactMap(\.unicodeScalars.first)
-    )
+    let blocklistEmoji: Set<Unicode.Scalar>
 
-    /// Family words, including the Spanish ones.
-    static let kin = WordList(contents.kinWords)
+    /// Family words in English and the user's other languages.
+    let kin: WordList
 
-    /// Business and trade words in the name or organization.
-    static let business = WordList(contents.businessWords)
+    /// Relation labels that mean family but aren't kin words, like "parent" and "spouse".
+    let kinRelationLabels: WordList
+
+    /// Business and trade words in English and the user's other languages.
+    let business: WordList
 
     /// Email local parts that belong to a role rather than a person, with symbols removed.
-    static let roleBasedEmailPrefixes: Set<String> = Set(contents.roleBasedEmailPrefixes)
+    let roleBasedEmailPrefixes: Set<String>
+
+    // MARK: - Initializer
+
+    /// Creates the lists for English plus the given languages.
+    /// - Parameters:
+    ///   - contents: The decoded JSON file.
+    ///   - languageCodes: Language codes such as `es`, in addition to English.
+    init(contents: Contents, languageCodes: [String]) {
+        let activeCodes = Self.activeLanguageCodes(for: languageCodes)
+
+        blocklist = WordList(contents.blocklistWords)
+        blocklistEmoji = Set(contents.blocklistEmoji.compactMap(\.unicodeScalars.first))
+        kin = WordList(activeCodes.flatMap { contents.kinWords[$0] ?? [] })
+        kinRelationLabels = WordList(activeCodes.flatMap { contents.kinRelationLabels[$0] ?? [] })
+        business = WordList(activeCodes.flatMap { contents.businessWords[$0] ?? [] })
+        roleBasedEmailPrefixes = Set(contents.roleBasedEmailPrefixes)
+    }
+
+    // MARK: - Relations
+
+    /// Whether a relation label such as "_$!<Sister>!$_" or "cousin" means family.
+    func isKinRelationLabel(_ label: String?) -> Bool {
+        guard let label else {
+            return false
+        }
+
+        let text = NormalizedText([Self.spacingCamelCase(in: label)])
+        return kin.matches(text) || kinRelationLabels.matches(text)
+    }
+
+    /// Puts a space at each lowercase-to-uppercase change, so the system's "MotherInLaw" becomes "Mother In Law".
+    static func spacingCamelCase(in text: String) -> String {
+        var result = ""
+        var previous: Character?
+
+        for character in text {
+            if let previous, previous.isLowercase, character.isUppercase {
+                result.append(" ")
+            }
+            result.append(character)
+            previous = character
+        }
+        return result
+    }
+
+    // MARK: - Loading
+
+    /// The lists for the languages the user prefers, which stop the app when the file is missing or malformed.
+    ///
+    /// Silently using an empty blocklist would let memorial contacts through, so a bad file is fatal.
+    static let current = try! load()
+
+    /// Reads the JSON file in the bundle and builds the lists.
+    /// - Parameters:
+    ///   - languageCodes: Language codes in addition to English, which default to the user's preferred languages.
+    ///   - bundle: The bundle holding the JSON file.
+    static func load(
+        languageCodes: [String] = preferredLanguageCodes,
+        from bundle: Bundle = .main
+    ) throws -> ContactWordLists {
+        ContactWordLists(contents: try Contents.load(from: bundle), languageCodes: languageCodes)
+    }
+
+    // MARK: - Languages
+
+    /// The language codes of the user's preferred languages, in priority order.
+    static var preferredLanguageCodes: [String] {
+        languageCodes(from: Locale.preferredLanguages)
+    }
+
+    /// Reduces identifiers like "es-US" and "zh-Hans-CN" to language codes like "es" and "zh".
+    static func languageCodes(from identifiers: [String]) -> [String] {
+        identifiers.compactMap { Locale.Language(identifier: $0).languageCode?.identifier }
+    }
+
+    /// English first, then the other languages in order, without repeats.
+    static func activeLanguageCodes(for languageCodes: [String]) -> [String] {
+        var seen = Set<String>()
+        return ([defaultLanguageCode] + languageCodes).filter { seen.insert($0).inserted }
+    }
 
     // MARK: - Contents
 
@@ -30,8 +117,16 @@ nonisolated enum ContactWordLists {
     struct Contents: Decodable, Equatable {
         let blocklistWords: [String]
         let blocklistEmoji: [String]
-        let kinWords: [String]
-        let businessWords: [String]
+
+        /// Family words by language code.
+        let kinWords: [String: [String]]
+
+        /// Relation labels that mean family, by language code.
+        let kinRelationLabels: [String: [String]]
+
+        /// Business and trade words by language code.
+        let businessWords: [String: [String]]
+
         let roleBasedEmailPrefixes: [String]
 
         /// Why the file couldn't be read.
@@ -55,11 +150,4 @@ nonisolated enum ContactWordLists {
             return contents
         }
     }
-
-    // MARK: - Private Helpers
-
-    /// The decoded JSON file, which stops the app when it is missing or malformed.
-    ///
-    /// Silently using an empty blocklist would let memorial contacts through, so a bad file is fatal.
-    private static let contents = try! Contents.load(from: .main)
 }
