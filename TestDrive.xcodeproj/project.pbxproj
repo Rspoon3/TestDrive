@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		9A1B2C3D4E5F60718293A4B3 /* ContactRankingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9A1B2C3D4E5F60718293A4B1 /* ContactRankingKit */; };
+		9A1B2C3D4E5F60718293A4B4 /* ContactRankingKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9A1B2C3D4E5F60718293A4B2 /* ContactRankingKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		9483721C2EAE6B2F0094674D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -39,6 +44,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9A1B2C3D4E5F60718293A4B3 /* ContactRankingKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -46,6 +52,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				9A1B2C3D4E5F60718293A4B4 /* ContactRankingKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -90,6 +97,7 @@
 			);
 			name = TestDrive;
 			packageProductDependencies = (
+				9A1B2C3D4E5F60718293A4B1 /* ContactRankingKit */,
 			);
 			productName = TestDrive;
 			productReference = 9483720E2EAE6B2E0094674D /* TestDrive.app */;
@@ -113,6 +121,7 @@
 			);
 			name = TestDriveTests;
 			packageProductDependencies = (
+				9A1B2C3D4E5F60718293A4B2 /* ContactRankingKit */,
 			);
 			productName = TestDriveTests;
 			productReference = 9483721B2EAE6B2F0094674D /* TestDriveTests.xctest */;
@@ -462,6 +471,17 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		9A1B2C3D4E5F60718293A4B1 /* ContactRankingKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ContactRankingKit;
+		};
+		9A1B2C3D4E5F60718293A4B2 /* ContactRankingKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ContactRankingKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 948372062EAE6B2E0094674D /* Project object */;
 }

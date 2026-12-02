@@ -1,4 +1,5 @@
 import Contacts
+import ContactRankingKit
 import Foundation
 import Testing
 @testable import TestDrive

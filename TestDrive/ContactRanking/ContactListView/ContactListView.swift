@@ -1,4 +1,5 @@
 import Contacts
+import ContactRankingKit
 import SwiftUI
 
 /// Asks for contacts permission, then lists the contacts in rank order.

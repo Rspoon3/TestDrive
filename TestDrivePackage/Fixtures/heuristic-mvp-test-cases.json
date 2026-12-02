@@ -1,0 +1,33 @@
+{
+  "name": "Section 6 of contact-sync-ranking-heuristic-mvp.md",
+  "me": { "lastName": "Witherspoon", "phoneNumbers": ["(312) 555-0199"], "emailAddresses": ["me@example.com"] },
+  "languages": [],
+  "contacts": [
+    { "id": "mom", "firstName": "Mom", "phones": [{ "number": "(312) 555-0101", "label": "_$!<Mobile>!$_" }],
+      "expect": { "kin": true, "components": ["kinWord", "mobileNumber"], "outranks": ["sarah", "mike", "mikeFromGym", "tollFreePlusMobile", "infoEmail", "plumbing"] } },
+    { "id": "memorialDove", "firstName": "Mom 🕊️", "phones": [{ "number": "(312) 555-0102" }], "expect": { "excluded": "memorialOrNegativeLabel" } },
+    { "id": "memorialRIP", "firstName": "Dad RIP", "phones": [{ "number": "(312) 555-0103" }], "expect": { "excluded": "memorialOrNegativeLabel" } },
+    { "id": "memorialPhrase", "firstName": "In loving memory Grandma", "phones": [{ "number": "(312) 555-0104" }], "expect": { "excluded": "memorialOrNegativeLabel" } },
+    { "id": "ex", "firstName": "Ex", "lastName": "Jake", "phones": [{ "number": "(312) 555-0105" }], "expect": { "excluded": "memorialOrNegativeLabel" } },
+    { "id": "blocked", "firstName": "Blocked", "phones": [{ "number": "(312) 555-0106" }], "expect": { "excluded": "memorialOrNegativeLabel" } },
+    { "id": "tollFreeOnly", "firstName": "Help", "lastName": "Line", "phones": [{ "number": "+1-800-555-0100" }], "expect": { "excluded": "onlyUnusableNumbers" } },
+    { "id": "tollFreePlusMobile", "firstName": "Pat", "lastName": "Doe",
+      "phones": [{ "number": "+1-800-555-0100", "label": "_$!<Work>!$_" }, { "number": "(312) 555-0107", "label": "_$!<Mobile>!$_" }],
+      "expect": { "excluded": null, "components": ["mobileNumber"] } },
+    { "id": "orgCard", "firstName": "Joe's Plumbing", "organizationName": "Joe's Plumbing", "isOrganization": true,
+      "phones": [{ "number": "(312) 555-0108" }], "expect": { "excluded": "businessCard" } },
+    { "id": "plumbing", "firstName": "Joe's", "lastName": "Plumbing", "phones": [{ "number": "(312) 555-0109" }],
+      "expect": { "components": ["businessSignal"], "score": -40 } },
+    { "id": "infoEmail", "firstName": "Dana", "lastName": "Brown", "emails": ["info@salon.com"],
+      "expect": { "components": ["businessSignal"], "score": -40 } },
+    { "id": "sarah", "firstName": "Sarah", "lastName": "Johnson", "hasPhoto": true, "birthday": { "month": 4, "day": 12 },
+      "phones": [{ "number": "(312) 555-0110", "label": "_$!<Mobile>!$_" }],
+      "expect": { "kin": false, "components": ["photo", "birthday", "mobileNumber"], "score": 30, "outranks": ["mike", "mikeFromGym", "plumbing"] } },
+    { "id": "mike", "firstName": "Mike", "phones": [{ "number": "(312) 555-0111" }],
+      "expect": { "components": ["thinName"], "score": -10, "outranks": ["mikeFromGym", "plumbing"] } },
+    { "id": "mikeFromGym", "firstName": "Mike from gym", "phones": [{ "number": "(312) 555-0112" }],
+      "expect": { "components": ["thinName", "contextTag"], "score": -20 } },
+    { "id": "ownCard", "firstName": "Ricky", "lastName": "Witherspoon", "phones": [{ "number": "312-555-0199" }],
+      "expect": { "excluded": "ownCard" } }
+  ]
+}

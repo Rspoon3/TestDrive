@@ -1,4 +1,5 @@
 import Contacts
+import ContactRankingKit
 import Observation
 
 /// Drives the permission flow and holds the ranked contacts, in memory only.

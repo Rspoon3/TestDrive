@@ -1,0 +1,56 @@
+{
+  "name": "Problems found by hand while building the app, so they stay checked",
+  "me": { "lastName": "Wexford", "phoneNumbers": ["(203) 555-0123"], "emailAddresses": ["rory@example.com"] },
+  "languages": [],
+  "contacts": [
+    { "id": "ownCard", "firstName": "Rory", "lastName": "Wexford", "phones": [{ "number": "+1 (203) 555-0123", "label": "iPhone" }],
+      "relations": [
+        { "label": "wife", "name": "Dana Wexford" },
+        { "label": "_$!<MotherInLaw>!$_", "name": "Sandra Hale" },
+        { "label": "_$!<FatherInLaw>!$_", "name": "Mr. Brian Hale" },
+        { "label": "_$!<SisterInLaw>!$_", "name": "Nichole Marsh" },
+        { "label": "_$!<GrandmotherFathersMother>!$_", "name": "Linda Pruitt" },
+        { "label": "_$!<Friend>!$_", "name": "Pat Lee" },
+        { "label": "_$!<Mother>!$_", "name": "Mom" }
+      ],
+      "expect": { "excluded": "ownCard" } },
+
+    { "id": "dana", "firstName": "Dana", "lastName": "Wexford", "phones": [{ "number": "(203) 555-0150" }],
+      "note": "Spouse on the own card with a custom 'wife' label; shares the surname",
+      "expect": { "kin": true, "components": ["kinWord", "sameLastName"] } },
+    { "id": "sandra", "firstName": "Sandra", "lastName": "Hale", "phones": [{ "number": "(203) 555-0151" }],
+      "note": "System label MotherInLaw is camel case",
+      "expect": { "kin": true, "components": ["kinWord"] } },
+    { "id": "brian", "firstName": "Brian", "lastName": "Hale", "phones": [{ "number": "(203) 555-0152" }],
+      "note": "Related as 'Mr. Brian Hale' but saved without the title",
+      "expect": { "kin": true, "components": ["kinWord"] } },
+    { "id": "nichole", "firstName": "Nichole", "lastName": "Marsh", "phones": [{ "number": "(203) 555-0153" }],
+      "expect": { "kin": true, "components": ["kinWord"] } },
+    { "id": "linda", "firstName": "Linda", "lastName": "Pruitt", "phones": [{ "number": "(203) 555-0154" }],
+      "note": "Compound system label GrandmotherFathersMother",
+      "expect": { "kin": true, "components": ["kinWord"] } },
+    { "id": "pat", "firstName": "Pat", "lastName": "Lee", "phones": [{ "number": "(203) 555-0155" }],
+      "note": "A friend relation is not family",
+      "expect": { "kin": false, "components": [] } },
+
+    { "id": "mom", "firstName": "Mom", "phones": [{ "number": "(203) 555-0160" }],
+      "note": "Kin with no last name must not take the thin-name penalty",
+      "expect": { "kin": true, "components": ["kinWord"], "score": 50 } },
+    { "id": "dad", "firstName": "Dad", "phones": [{ "number": "(203) 555-0161" }], "expect": { "kin": true, "score": 50 } },
+    { "id": "papa", "firstName": "Papa", "phones": [{ "number": "(203) 555-0162" }], "expect": { "kin": true, "score": 50 } },
+
+    { "id": "tia", "firstName": "Tia", "lastName": "Aunkst", "phones": [{ "number": "(203) 555-0170" }],
+      "note": "Tia is a given name; the Spanish kin words only apply to Spanish speakers",
+      "expect": { "kin": false, "components": [] } },
+    { "id": "brianna", "firstName": "Brianna Wu", "phones": [{ "number": "(781) 555-0131", "label": "work" }],
+      "note": "A full name typed into the first name field is not a thin name",
+      "expect": { "components": [], "score": 0 } },
+    { "id": "aunty", "firstName": "Aunty Judi", "phones": [{ "number": "(978) 555-0185", "label": "home" }],
+      "note": "Aunty and Auntie are kin words",
+      "expect": { "kin": true, "components": ["kinWord"], "score": 50 } },
+    { "id": "sam", "firstName": "Sam", "lastName": "Plouffe", "organizationName": "Apple Inc.",
+      "emails": ["sam@example.com"], "phones": [{ "number": "(585) 555-0180", "label": "home" }],
+      "note": "Legal suffixes in the organization are an employer, not a business card",
+      "expect": { "components": [], "score": 0 } }
+  ]
+}

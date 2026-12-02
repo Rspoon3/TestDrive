@@ -1,0 +1,44 @@
+{
+  "blocklistWords": [
+    "rip",
+    "r.i.p",
+    "in memory",
+    "in loving memory",
+    "the late",
+    "deceased",
+    "fallen",
+    "ex",
+    "blocked",
+    "do not answer",
+    "don't answer"
+  ],
+  "blocklistEmoji": ["🪦", "⚰️", "⚱️", "🕊️"],
+  "kinWords": {
+    "en": [
+      "mom", "mother", "mama", "mum", "dad", "father", "papa", "grandma", "grandpa", "grandmother", "grandfather", "granny", "nana",
+      "sis", "sister", "bro", "brother", "hubby", "husband", "wife", "wifey", "aunt", "aunty", "auntie", "uncle", "mammie",
+      "cousin", "son", "daughter"
+    ],
+    "es": [
+      "mamá", "papá", "abuela", "abuelo", "hermana", "hermano", "tía", "tío", "hijo", "hija", "esposo",
+      "esposa", "primo", "prima"
+    ]
+  },
+  "kinRelationLabels": {
+    "en": ["parent", "child", "spouse", "partner", "sibling"]
+  },
+  "businessWords": {
+    "en": [
+      "plumber", "plumbing", "contractor", "electrician", "hvac", "roofing", "dentist", "doctor", "dr",
+      "realtor", "attorney", "lawyer", "mechanic", "towing", "landscaping", "cleaning", "handyman",
+      "insurance", "pharmacy", "salon", "spa", "clinic", "office",
+      "front desk", "dispatch", "support", "customer service", "restaurant", "pizza"
+    ]
+  },
+  "legalSuffixes": {
+    "en": ["llc", "inc", "corp", "ltd"]
+  },
+  "roleBasedEmailPrefixes": [
+    "info", "support", "sales", "admin", "contact", "office", "billing", "help", "hello", "noreply"
+  ]
+}

@@ -1,4 +1,5 @@
 import Contacts
+import ContactRankingKit
 @testable import TestDrive
 
 /// A stand-in for the system contact store that returns whatever a test sets up.
