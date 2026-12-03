@@ -35,6 +35,8 @@ struct ContactRankCLI {
                 } else {
                     try Commands.rank(source, arguments: parsed)
                 }
+            case "fix-names":
+                try await Commands.fixNames(arguments: parsed)
             case "help", "--help", "-h":
                 print(usage)
             default:
@@ -77,6 +79,8 @@ struct ContactRankCLI {
       contact-rank audit <fixture.json>...        exit 1 if any warning is found
       contact-rank address-book [name]            rank, or explain one contact
       contact-rank address-book --audit
+      contact-rank fix-names                      list contacts with a whole name in the first name field
+      contact-rank fix-names --backup <file.vcf> --ids <id,id>   back up, then split those contacts
 
     OPTIONS
       --lang es,fr         languages in addition to English (fixtures default to their own)

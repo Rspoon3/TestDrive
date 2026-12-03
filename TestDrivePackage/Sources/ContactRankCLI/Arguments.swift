@@ -8,7 +8,7 @@ struct Arguments {
     private var flags = Set<String>()
 
     /// Names of options that take a value.
-    private static let valueOptions: Set<String> = ["lang", "me-last", "me-phone", "me-email", "limit"]
+    private static let valueOptions: Set<String> = ["lang", "me-last", "me-phone", "me-email", "limit", "ids", "backup"]
 
     init(_ arguments: [String]) {
         var iterator = arguments.makeIterator()

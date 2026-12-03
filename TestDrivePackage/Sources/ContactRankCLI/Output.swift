@@ -13,6 +13,9 @@ enum Output {
     /// The name shown for a contact, or its initials and a short id when redacted.
     static func name(of contact: Contact, redacted: Bool) -> String {
         guard redacted else {
+            if contact.firstName.isEmpty, contact.lastName.isEmpty, !contact.organizationName.isEmpty {
+                return contact.organizationName
+            }
             return contact.fullName.isEmpty ? "(no name)" : contact.fullName
         }
 

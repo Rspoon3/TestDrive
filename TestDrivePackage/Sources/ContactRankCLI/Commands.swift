@@ -1,4 +1,5 @@
 import ContactRankingKit
+import Contacts
 import Foundation
 
 /// The commands, each taking a loaded source and printing a result.
@@ -174,5 +175,37 @@ enum Commands {
             print("  [\(finding.severity.rawValue)] \(name): \(finding.message)")
         }
         return warnings == 0
+    }
+}
+
+// MARK: - Fixing names
+
+extension Commands {
+
+    /// Lists contacts with a whole name in the first name field, or splits the ones named by `--ids` after a backup.
+    static func fixNames(arguments: Arguments) async throws {
+        guard try await CNContactStore().requestAccess(for: .contacts) else {
+            Output.fail("Contacts access was denied.")
+        }
+
+        let candidates = try NameFixer.candidates()
+        guard let ids = arguments.list("ids") else {
+            for candidate in candidates {
+                let contact = candidate.contact
+                let proposal = candidate.proposal.map { "\u{2192} \($0.text)" } ?? "\u{2192} (needs a person)"
+                print("\(contact.identifier)  \"\(contact.givenName)\"  \(proposal)")
+            }
+            print("\n\(candidates.count) contacts. Nothing was changed.")
+            return
+        }
+
+        guard let backup = arguments.value("backup") else {
+            Output.fail("--ids needs --backup <file.vcf>, so the address book is saved first.")
+        }
+        let backedUp = try NameFixer.backUp(to: backup)
+        print("Backed up \(backedUp) contacts to \(backup)")
+
+        let saved = try NameFixer.apply(to: Set(ids), candidates: candidates, asOrganization: arguments.has("organization"))
+        print("Updated \(saved) contacts.")
     }
 }
