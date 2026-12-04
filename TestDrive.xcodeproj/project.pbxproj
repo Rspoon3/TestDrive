@@ -154,6 +154,9 @@
 				Base,
 			);
 			mainGroup = 948372052EAE6B2E0094674D;
+			packageReferences = (
+				9A1B2C3D4E5F60718293A4B5 /* XCLocalSwiftPackageReference "TestDrivePackage" */,
+			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9483720F2EAE6B2E0094674D /* Products */;
@@ -472,13 +475,22 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		9A1B2C3D4E5F60718293A4B5 /* XCLocalSwiftPackageReference "TestDrivePackage" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = TestDrivePackage;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		9A1B2C3D4E5F60718293A4B1 /* ContactRankingKit */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 9A1B2C3D4E5F60718293A4B5 /* XCLocalSwiftPackageReference "TestDrivePackage" */;
 			productName = ContactRankingKit;
 		};
 		9A1B2C3D4E5F60718293A4B2 /* ContactRankingKit */ = {
 			isa = XCSwiftPackageProductDependency;
+			package = 9A1B2C3D4E5F60718293A4B5 /* XCLocalSwiftPackageReference "TestDrivePackage" */;
 			productName = ContactRankingKit;
 		};
 /* End XCSwiftPackageProductDependency section */

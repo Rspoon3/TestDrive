@@ -5,8 +5,8 @@
 On-device heuristic that drops bad contacts and puts likely-real relationships first, ported from
 `contact-sync-ranking-heuristic-mvp.md`: 6 exclusions, 5 boosts, 3 penalties, kin always first.
 Scores live in memory only. The algorithm lives in the `ContactRankingKit` product of `TestDrivePackage`, with a
-copy of Fetch's `Contact` model; the app's list UI is in `TestDrive/ContactRanking`. Open
-`TestDriveWorkspace.xcworkspace` (not the project) so the package links.
+copy of Fetch's `Contact` model, linked to the app as a local package by `TestDrive.xcodeproj`; the app's list UI is in
+`TestDrive/ContactRanking`.
 
 ### `contact-rank` CLI
 
