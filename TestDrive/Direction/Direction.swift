@@ -7,9 +7,11 @@ import Foundation
 
 /// A cardinal compass direction.
 ///
-/// Every property below is a `switch` over `self`. That is the point of this demo:
-/// adding a case (e.g. `.northEast`) forces the compiler to flag every switch
-/// that needs updating.
+/// All per-case values live in a single `switch` (see `details`). The `Details`
+/// struct holds them, and `@dynamicMemberLookup` forwards its properties onto
+/// `Direction`, so `Direction.north.name` works without a switch per property.
+/// Adding a case (e.g. `.northEast`) means updating exactly one switch.
+@dynamicMemberLookup
 enum Direction: CaseIterable {
     case north
     case east
@@ -18,91 +20,88 @@ enum Direction: CaseIterable {
 
     // MARK: - Public Helpers
 
-    /// The direction pointing the opposite way.
-    var opposite: Direction {
-        switch self {
-        case .north: .south
-        case .east: .west
-        case .south: .north
-        case .west: .east
-        }
+    /// Forwards any `Details` property onto `Direction`, e.g. `Direction.north.name`.
+    subscript<T>(dynamicMember keyPath: KeyPath<Details, T>) -> T {
+        details[keyPath: keyPath]
     }
 
-    /// The direction after a 90° clockwise turn.
-    var clockwise: Direction {
-        switch self {
-        case .north: .east
-        case .east: .south
-        case .south: .west
-        case .west: .north
-        }
+    // MARK: - Private Helpers
+
+    /// The parameter values for every per-case property.
+    ///
+    /// Internal (not private) because it appears in the dynamic member subscript.
+    struct Details {
+        /// The direction pointing the opposite way.
+        let opposite: Direction
+        /// The direction after a 90° clockwise turn.
+        let clockwise: Direction
+        /// The direction after a 90° counter-clockwise turn.
+        let counterClockwise: Direction
+        /// Full display name.
+        let name: String
+        /// Compass abbreviation.
+        let abbreviation: String
+        /// An arrow glyph pointing in this direction.
+        let arrow: Character
+        /// Compass bearing in degrees, clockwise from north.
+        let bearing: Int
+        /// Grid offset for one step in this direction (x grows east, y grows south).
+        let offset: (dx: Int, dy: Int)
+        /// Whether this direction runs along the horizontal axis.
+        let isHorizontal: Bool
     }
 
-    /// The direction after a 90° counter-clockwise turn.
-    var counterClockwise: Direction {
+    /// The one and only switch: maps each case to its `Details`.
+    private var details: Details {
         switch self {
-        case .north: .west
-        case .east: .north
-        case .south: .east
-        case .west: .south
-        }
-    }
-
-    /// Full display name.
-    var name: String {
-        switch self {
-        case .north: "North"
-        case .east: "East"
-        case .south: "South"
-        case .west: "West"
-        }
-    }
-
-    /// Compass abbreviation.
-    var abbreviation: String {
-        switch self {
-        case .north: "N"
-        case .east: "E"
-        case .south: "S"
-        case .west: "W"
-        }
-    }
-
-    /// An arrow glyph pointing in this direction.
-    var arrow: Character {
-        switch self {
-        case .north: "↑"
-        case .east: "→"
-        case .south: "↓"
-        case .west: "←"
-        }
-    }
-
-    /// Compass bearing in degrees, clockwise from north.
-    var bearing: Int {
-        switch self {
-        case .north: 0
-        case .east: 90
-        case .south: 180
-        case .west: 270
-        }
-    }
-
-    /// Grid offset for one step in this direction (x grows east, y grows south).
-    var offset: (dx: Int, dy: Int) {
-        switch self {
-        case .north: (0, -1)
-        case .east: (1, 0)
-        case .south: (0, 1)
-        case .west: (-1, 0)
-        }
-    }
-
-    /// Whether this direction runs along the horizontal axis.
-    var isHorizontal: Bool {
-        switch self {
-        case .east, .west: true
-        case .north, .south: false
+        case .north:
+            Details(
+                opposite: .south,
+                clockwise: .east,
+                counterClockwise: .west,
+                name: "North",
+                abbreviation: "N",
+                arrow: "↑",
+                bearing: 0,
+                offset: (0, -1),
+                isHorizontal: false
+            )
+        case .east:
+            Details(
+                opposite: .west,
+                clockwise: .south,
+                counterClockwise: .north,
+                name: "East",
+                abbreviation: "E",
+                arrow: "→",
+                bearing: 90,
+                offset: (1, 0),
+                isHorizontal: true
+            )
+        case .south:
+            Details(
+                opposite: .north,
+                clockwise: .west,
+                counterClockwise: .east,
+                name: "South",
+                abbreviation: "S",
+                arrow: "↓",
+                bearing: 180,
+                offset: (0, 1),
+                isHorizontal: false
+            )
+        case .west:
+            Details(
+                opposite: .east,
+                clockwise: .north,
+                counterClockwise: .south,
+                name: "West",
+                abbreviation: "W",
+                arrow: "←",
+                bearing: 270,
+                offset: (-1, 0),
+                isHorizontal: true
+            )
         }
     }
 }
