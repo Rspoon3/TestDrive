@@ -1,0 +1,193 @@
+// Positions inside the reel use a 100-unit row pitch (92 for a tile and 8 for its gap).
+struct WheelUniforms {
+    float2 screen;
+    float clock;
+    float dim;
+    float4 reel;       // width, height, vertical center and row pitch in pixels
+    float position;
+    float landed;      // seconds relative to the exact stop
+    int count;
+    int winner;
+};
+
+vertex float4 wheelVertex(uint id [[vertex_id]]) {
+    return float4(id == 1 ? 3 : -1, id == 2 ? 3 : -1, 0, 1);
+}
+
+float3 rgb(uint hex) {
+    return float3((hex >> 16) & 255, (hex >> 8) & 255, hex & 255) / 255.0;
+}
+
+float roundedBox(float2 point, float2 halfSize, float radius) {
+    float2 q = abs(point) - halfSize + radius;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+float coverage(float distance) {
+    return 1 - smoothstep(-0.45, 0.45, distance);
+}
+
+float2 rotatePoint(float2 p, float angle) {
+    float c = cos(angle), s = sin(angle);
+    return float2(c*p.x - s*p.y, s*p.x + c*p.y);
+}
+
+// A beveled coin. Flattening one axis reveals the thickness of the spinning rim.
+float3 coin(float3 color, float2 p, float radius, float turn) {
+    float tilt = max(0.045, abs(cos(turn)));
+    float depth = abs(sin(turn)) * 0.52 + 0.1;
+    float2 face = float2(p.x, (p.y + depth*radius*0.5) / tilt);
+    float side = roundedBox(p, float2(radius * 0.97, depth*radius*0.5), 0.8);
+    float back = length(float2(p.x, (p.y - depth*radius*0.5) / tilt)) - radius;
+    color = mix(color, rgb(0xFF9018), coverage(min(side, back * tilt)));
+    float3 gold = mix(rgb(0xFFC43F), rgb(0xFF7B00), coverage(length(face) - radius*0.68));
+    float2 cross = abs(rotatePoint(face, 0.38));
+    float mark = length(float2(min(cross.x, cross.y), max(0.0, max(cross.x, cross.y) - radius*0.27)));
+    gold = mix(gold, float3(1), coverage(mark - radius*0.12));
+    return mix(color, gold, coverage((length(face) - radius) * tilt));
+}
+
+// Four equally spaced stops per style, cycled independently of the prize count.
+constant uint4 palette[] = {
+    uint4(0xEEFCD3, 0x00E5B8, 0x3EBEED, 0x8C60FA), // mint
+    uint4(0x059CFF, 0x883DF1, 0xBD38D8, 0xFF3983),
+    uint4(0xFF4B9E, 0xFF7AAE, 0xFFADC9, 0xFFE0E7),
+    uint4(0xF23030, 0xFFA900, 0xFFDE00, 0xE2FF9B),
+    uint4(0xFFDE00, 0xD3F9A0, 0x61EBC2, 0x24A8FF),
+    uint4(0x059CFF, 0x3BB4FA, 0x74D5F9, 0xB8F5F7),
+    uint4(0x4ABFFF, 0xB03BD5, 0xFF4DA3, 0xEF2828),
+    uint4(0xFF4899, 0xF62A30, 0xFA4914, 0xFFA900),
+    uint4(0xFFDC00), uint4(0xEEFCD3, 0x00E5B8, 0x3EBEED, 0x8C60FA),
+    uint4(0x008FFF, 0x6554FF, 0x9A53F8, 0xE15BEA), uint4(0xFF4998),
+    uint4(0xEF3025, 0xFF8200, 0xFFB400, 0xFFDE00), uint4(0x70D02B),
+    uint4(0x059CFF, 0x3BB4FA, 0x74D5F9, 0xB8F5F7)
+};
+
+float3 tilePaint(float2 p, float2 extent, int index) {
+    int style = index % int(sizeof(palette) / sizeof(uint4));
+    uint4 stops = palette[style];
+    float t = saturate(0.5 + 0.25 * dot(p / extent, float2(1))) * 3.0;
+    int band = min(int(t), 2);
+    float3 paint = mix(rgb(stops[band]), rgb(stops[band + 1]), t - band);
+    if (style == 1 || style == 3 || style == 9) {
+        // Overlapping rows of concentric arcs.
+        float2 cell = (p + float2(0, 6)) / float2(126, 34);
+        float x = (fract(cell.x + floor(cell.y)*0.5) - 0.5)*126;
+        float y = fract(cell.y)*34;
+        float d = length(float2(x, y - 68));
+        if (d > 66) d = length(float2(63 - abs(x), y - 34));
+        paint *= 1 - 0.17*smoothstep(-0.15, 0.15, cos(d*0.40));
+    }
+    return paint;
+}
+
+float3 tile(float2 p, float2 extent, int index,
+            device const uint *labels, texture2d<float> glyphs) {
+    float3 color = tilePaint(p, extent, index);
+    uint start = labels[index];
+    uint length = labels[index + 1] - start;
+    float width = 15.0 * length;
+    // Fit long amounts between the fixed pointers without truncating any digits.
+    float scale = min(1.0, (extent.x*2 - 52) / (width + 52));
+    p /= max(scale, 0.01);
+    float pill = roundedBox(p, float2((width + 52)*0.5, 24), 24);
+    color *= 1.0 - 0.12 * exp(-max(pill, 0.0)*0.10);
+    color = mix(color, float3(1), 0.30 * coverage(pill - 2));
+    color = mix(color, float3(1), coverage(pill));
+    float2 icon = p + float2(width*0.5 + 3, 0);
+    if (abs(icon.x) < 12 && abs(icon.y) < 12) color = coin(color, icon, 10, 0);
+    float x = p.x + width*0.5 - 13;
+    if (x >= 0 && x < width && abs(p.y) < 20) {
+        uint column = min(uint(x / 15), length - 1);
+        uint glyph = labels[start + column];
+        float2 uv = float2(glyph*64 + 32 + (x - column*15 - 7.5)*2.6, 48 + p.y*2.6);
+        constexpr sampler linearSampler(coord::pixel, address::clamp_to_edge, filter::linear);
+        float ink = glyphs.sample(linearSampler, uv).r;
+        color = mix(color, float3(0.02), ink);
+    }
+    return color;
+}
+
+float3 reelColor(float3 scene, float2 p, float2 extent, constant WheelUniforms &u,
+                 device const uint *labels, texture2d<float> glyphs) {
+    float box = roundedBox(p, extent, 28);
+    float3 color = scene * (1 - 0.4 * exp(-max(box, 0.0)*0.036));
+    color = mix(color, float3(1), coverage(box));
+    color = mix(color, rgb(0x651BCD), coverage(box + 4));
+    color = mix(color, rgb(0x310969), coverage(box + 8));
+    float clip = roundedBox(p, extent - 16, 16);
+    if (clip < 1) {
+        float location = p.y / 100 + u.position;
+        int row = int(round(location));
+        int index = (row % u.count + u.count) % u.count;
+        float2 local = float2(p.x, (location - row)*100);
+        float2 size = float2(extent.x - 16, 46);
+        float edge = max(clip, roundedBox(local, size, 8));
+        if (edge < 1) color = mix(color, tile(local, size, index, labels, glyphs), coverage(edge));
+    }
+    // Mirrored, stationary indicators in front of the reel.
+    float2 tip = float2(extent.x - abs(p.x), abs(p.y));
+    if (tip.x < 68 && tip.y < 78) {
+        if (tip.x < 4) {
+            float flange = max(-12.0 - tip.x, (tip.y - 46.0 + tip.x*0.7)*0.82);
+            color = mix(color, float3(1), coverage(flange));
+            color = mix(color, rgb(0x651BCD), coverage(flange + 4));
+        }
+        float2 q = tip - float2(27, 0);
+        float edge = (q.x > q.y*0.78 ? length(q) : dot(q, float2(0.615, 0.788))) - 10;
+        float arrow = max(-12.0 - tip.x, edge);
+        color *= 1 - 0.46 * exp(-max(arrow, 0.0)*0.15);
+        color = mix(color, float3(1), coverage(arrow));
+        color = mix(color, rgb(0xFFA000), coverage(max(-12.0 - tip.x, edge + 5.5)));
+    }
+    return color;
+}
+
+fragment float4 wheelFragment(float4 pos [[position]], constant WheelUniforms &u [[buffer(0)]],
+                              device const uint *labels [[buffer(1)]], texture2d<float> glyphs [[texture(0)]]) {
+    float2 uv = pos.xy / u.screen;
+    float2 p = (pos.xy - float2(u.screen.x*0.5, u.reel.z)) * (100 / u.reel.w);
+    float2 extent = u.reel.xy * (50 / u.reel.w);
+    float t = u.landed;
+    float3 scene = stageColor(uv, u.screen.x / u.screen.y, u.clock, smoothstep(0.78, 1.12, t));
+    if (t < 1.0) {
+        float3 board = reelColor(scene, p, extent, u, labels, glyphs);
+        scene = mix(board, scene, smoothstep(0.82, 1.0, t));
+    }
+
+    // Coins first fan out from behind the prize, then arc up to the score.
+    if (t > 1.1 && t < 3.95) {
+        for (int i = 0; i < 8; ++i) {
+            float angle = i * 0.785398 + 0.22;
+            float delay = fract(i * 0.381966);
+            float burst = 1 - powr(1 - saturate((t - 1.1 - delay*0.22) / 0.95), 3.0);
+            float collect = smoothstep(2.33 + delay*0.86, 3.05 + delay*0.86, t);
+            float2 offset = float2(0.22*cos(angle), 0.17*sin(angle) + 0.078) * burst;
+            offset = mix(offset, float2(0, -0.34), collect);
+            offset.x += sin(collect * M_PI_F) * cos(angle)*0.09;
+            float2 local = (uv - float2(0.5, u.reel.z / u.screen.y) - offset) * u.screen;
+            float radius = u.reel.w * (0.18 + delay*0.14) * burst * (1 - collect);
+            if (radius > 0.5 && dot(local, local) < 2.0*radius*radius) {
+                float3 spinning = coin(scene, rotatePoint(local * 100 / u.reel.w, t*2 + i),
+                                       radius * 100 / u.reel.w, t*5 + i*1.67);
+                scene = spinning;
+            }
+        }
+    }
+
+    if (t >= 0 && t < 2.05) {
+        float expand = 1 - exp(-12*t)*cos(19*t);
+        float scale = 1 + 0.30*expand;
+        float2 size = float2(extent.x - 16 + 16*expand, 46 - 4*expand);
+        float2 q = p / scale;
+        float distance = roundedBox(q, size, 9);
+        float opacity = 1 - smoothstep(1.86, 2.05, t);
+        scene *= 1 - 0.28*opacity*exp(-max(0.0, distance)*0.07);
+        if (distance < 1) {
+            float3 prize = tile(q, size, u.winner, labels, glyphs);
+            prize = mix(float3(1), prize, coverage(distance + 4*expand));
+            scene = mix(scene, prize, opacity*coverage(distance));
+        }
+    }
+    return float4(scene * (1 - u.dim*uv.y*0.48), 1);
+}

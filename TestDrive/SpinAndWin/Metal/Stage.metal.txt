@@ -1,0 +1,85 @@
+// Stage coordinates follow the reference's 780 × 1108 frame, with x = 0 on the center line.
+float stageEdge(float distance) {
+    return 1.0 - smoothstep(-0.8, 0.8, distance);
+}
+
+float stageSparkle(float2 p, float radius, float phase) {
+    float2 q = abs(float2(0.98*p.x - 0.20*p.y, 0.20*p.x + 0.98*p.y));
+    q.y *= 0.84;
+    float r = radius * (0.88 + 0.12 * sin(phase));
+    return stageEdge(max(max(q.x, q.y) - r, 0.92*r - length(q - r)));
+}
+
+float3 stageColor(float2 uv, float aspect, float time, float celebration) {
+    float2 p = float2((uv.x - 0.5) * max(780.0, 1108.0*aspect), uv.y*1108.0);
+    float x = abs(p.x), y = p.y;
+    float stretch = max(1.0, 780.0/(1108.0*aspect));
+    float3 night = float3(26, 10, 46);
+    float3 violet = float3(131, 71, 217);
+    float3 color = night;
+
+    if (y > 145.0 && y < 505.0) {
+        float rail = stageEdge(abs(y - 315.0 + 0.00048*x*x) - 25.0);
+        color += float3(26, 6, 60) * rail * (1.0 - smoothstep(155.0, 325.0, x));
+
+        // The two unlit lamps sit between three pools of light.
+        float2 lamp = x < 82.5 ? float2(x, y - 196.0) : float2(x - 171.5, y - 171.5);
+        float beam = stageEdge(abs(lamp.x) - 18.0 - 0.266*lamp.y) * step(0.0, lamp.y);
+        color = mix(color, violet, beam * saturate(0.47 - lamp.y*0.00155));
+        color = mix(color, violet, stageEdge(length(lamp * float2(1, 2.3)) - 18.5));
+        color = mix(color, float3(52, 16, 106),
+                    stageEdge(length(float2(x - 90.5, (y - 188.0)*2.3)) - 18.5));
+    }
+
+    if (y > 490.0 && y < 866.0 && x < 325.0) {
+        // Sample the nearest seat only. Offset each row to follow the curved stands.
+        float col = floor(p.x / 36.0) + 0.5;
+        float spacing = 42.5 + 0.77*abs(col);
+        float row = round((y - 706.0) / spacing);
+        float seed = fract(52.982 * fract(col * 0.06711 + row * 0.00584));
+        float2 seat = float2(col*36.0, 706.0 + row*spacing);
+        seat.y += 4.5*sin(seed*19.0 + time*2.4);
+        float2 offset = (p - seat) * float2(1, stretch);
+        float shade = saturate(1.1 - abs(row - 0.5)*0.25 - abs(col)*0.055);
+        float3 dots = mix(float3(44, 16, 90), float3(71, 21, 149), shade);
+        dots += float3(29, 32, 30)*seed*seed;
+        dots = mix(dots, night, 0.45*saturate(-row - 2.5));
+        float lit = (row >= -4.0 && row <= 3.0 && seed > 0.105 && abs(col) + 0.21*row*row < 9.1) ? 1.0 : 0.0;
+        color = mix(color, dots, lit * stageEdge(length(offset) - 14.3));
+    }
+
+    if (y > 860.0) {
+        float2 floorPoint = float2(x, (y - 1044.0)*2.3);
+        float3 floorColor = mix(float3(152, 86, 243), float3(51, 16, 98),
+                                saturate(length(floorPoint)/463.0));
+        float halo = stageEdge(length(float2(x, (y - 1044.0)*2.11)) - 173.0);
+        float edge = 865.0 + min(115.0, 0.000416*x*x);
+        color = mix(color, mix(floorColor, violet, halo), stageEdge(edge - y));
+
+        // Silhouettes in overlapping rows, rim-lit from the stage.
+        if (y > 1004.0) {
+            float sway = 3.5*sin(time*2.3 + p.x*0.006);
+            for (int i = 0; i < 3; ++i) {
+                float center = i == 0 ? 198.0 : i == 1 ? 97.0 + 194.0*floor(x/194.0) : round(x/194.0)*194.0;
+                float radius = i == 0 ? 55.0 : i == 1 ? 87.0 : 92.0;
+                float top = i == 0 ? 1019.0 : i == 1 ? 1028.0 :
+                            (center < 1.0 ? 1062.0 : center < 300.0 ? 1039.0 : 1048.0);
+                float2 q = float2(x - center, min(y - top - sway, radius) - radius);
+                float d = length(q) - radius;
+                float3 rim = mix(night, violet, saturate(1.0 - abs(q.x)/radius));
+                color = mix(color, mix(rim, night, stageEdge(d + radius*0.05)), stageEdge(d));
+            }
+        }
+    }
+
+    if (celebration > 0.0) {
+        float2 scale = float2(1.0, stretch);
+        float white = stageSparkle((p - float2(-78, 273))*scale, 24.0, time*4.0);
+        white += stageSparkle((p - float2(123, 723))*scale, 24.0, time*4.0 + 2.1);
+        float gold = stageSparkle((p - float2(141, 325))*scale, 12.0, time*5.0);
+        gold += stageSparkle((p - float2(182, 555))*scale, 12.0, time*5.0 + 1.3);
+        color = mix(color, float3(255), white * celebration);
+        color = mix(color, float3(255, 225, 146), gold * celebration);
+    }
+    return color / 255.0;
+}
