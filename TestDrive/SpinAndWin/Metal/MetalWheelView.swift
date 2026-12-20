@@ -5,6 +5,7 @@ import SwiftUI
 struct MetalWheelView: UIViewRepresentable {
     let model: SpinAndWinModel
     let points: [Int]
+    let batch: PaySpinBatch?
     let layout: SpinLayout
     let isPlaying: Bool
     let buttonPressed: Bool
@@ -15,7 +16,7 @@ struct MetalWheelView: UIViewRepresentable {
     func makeCoordinator() -> WheelRenderer? {
         guard let device = MTLCreateSystemDefaultDevice() else { return nil }
         do {
-            return try WheelRenderer(device: device, model: model, points: points, layout: layout)
+            return try WheelRenderer(device: device, model: model, points: points, layout: layout, batch: batch)
         } catch {
             print("Unable to prepare Spin and Win: \(error)")
             return nil
@@ -33,6 +34,12 @@ struct MetalWheelView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
+        do {
+            try context.coordinator?.updateLabels(points)
+        } catch {
+            Task { @MainActor in failed = true }
+            return
+        }
         context.coordinator?.layout = layout
         context.coordinator?.reduceMotion = reduceMotion
         context.coordinator?.buttonPressed = buttonPressed

@@ -5,24 +5,53 @@ struct WheelSpin: Equatable {
     let startedAt: TimeInterval
     let winningIndex: Int
     let reduceMotion: Bool
+    let awards: [Int]
+    private let subtotals: [Int]
     private let travel: Double
     private(set) var landsAt: TimeInterval
 
     static let entrance = 1.35
     static let duration = 4.0
     /// Time after landing when the curtains completely cover the reel.
-    static let curtainMidpoint = 5.05
+    var curtainMidpoint: TimeInterval { awards.isEmpty ? 5.05 : 7.0 }
+    var resetAfter: TimeInterval {
+        if reduceMotion { return awards.isEmpty ? 2.5 : 4 }
+        return curtainMidpoint + 0.5
+    }
 
-    init(startedAt: TimeInterval, count: Int, winningIndex: Int, reduceMotion: Bool) {
+    init(startedAt: TimeInterval, count: Int, winningIndex: Int, reduceMotion: Bool, awards: [Int] = []) {
         self.startedAt = startedAt
         self.winningIndex = winningIndex
         self.reduceMotion = reduceMotion
+        self.awards = awards
+        // The batch has already checked that the largest possible total fits in Int.
+        var running = 0
+        subtotals = awards.map { points in
+            defer { running += points }
+            return running
+        }
         landsAt = startedAt + (reduceMotion ? 0 : Self.entrance + Self.duration)
         travel = Double(count) * 6 + Double(winningIndex)
     }
 
     mutating func skip(at time: TimeInterval) {
         landsAt = min(landsAt, time)
+    }
+
+    func countProgress(afterLanding elapsed: TimeInterval) -> Double {
+        guard !reduceMotion else { return 1 }
+        let fraction = awards.isEmpty ? (elapsed - 2.92) / 0.94 : (elapsed - 2.4) / 1.75
+        return max(0, min(1, fraction))
+    }
+
+    /// Each Pay spin contributes its actual award in order, including repeats.
+    func countedPoints(total: Int, progress: Double) -> Int {
+        guard progress < 1 else { return total }
+        guard progress > 0 else { return 0 }
+        guard !awards.isEmpty else { return Int(Double(total) * progress) }
+        let step = progress * Double(awards.count)
+        let index = min(Int(step), awards.count - 1)
+        return subtotals[index] + Int(Double(awards[index]) * (step - Double(index)))
     }
 
     func position(at time: TimeInterval) -> Double {

@@ -5,6 +5,18 @@ import Testing
 
 @MainActor
 struct WheelRendererTests {
+    @Test func payRendererCanSwapInTheActualTotal() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        let batch = try #require(PaySpinBatch(spins: PayExample.spins, winningIndices: PayExample.winners))
+        let layout = SpinLayout(size: CGSize(width: 669, height: 951), insets: EdgeInsets(), isCombined: true)
+        let renderer = try WheelRenderer(device: device, model: SpinAndWinModel(), points: batch.tiles,
+                                         layout: layout, batch: batch)
+        let draw = batch.draw()
+        #expect(draw.tiles[draw.winningIndex] == 4_275)
+        try renderer.updateLabels(draw.tiles)
+        try renderer.updateLabels(batch.tiles)
+    }
+
     @Test func createsPipelineAndLoadsBundledShaders() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let layout = SpinLayout(size: CGSize(width: 402, height: 874), insets: EdgeInsets())

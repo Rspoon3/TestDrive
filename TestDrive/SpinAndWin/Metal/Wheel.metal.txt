@@ -15,6 +15,7 @@ struct WheelUniforms {
     float curtainTime;  // relative to the instant the covered reel resets
     uint showHint;
     uint showPointling;
+    float4 pay; // header center Y and height, award width in pixels, combined spin count
 };
 
 vertex WheelVertex wheelVertex(uint id [[vertex_id]], constant WheelUniforms &u [[buffer(0)]]) {
@@ -73,8 +74,8 @@ constant uint4 palette[] = {
     uint4(0x059CFF, 0x3BB4FA, 0x74D5F9, 0xB8F5F7)
 };
 
-float3 tilePaint(float2 p, float2 extent, int index) {
-    int style = index % int(sizeof(palette) / sizeof(uint4));
+float3 tilePaint(float2 p, float2 extent, int style) {
+    style %= int(sizeof(palette) / sizeof(uint4));
     uint4 stops = palette[style];
     float t = saturate(0.5 + 0.25 * dot(p / extent, float2(1))) * 3.0;
     int band = min(int(t), 2);
@@ -91,12 +92,14 @@ float3 tilePaint(float2 p, float2 extent, int index) {
     return paint;
 }
 
-float3 tile(float2 p, float2 extent, int index,
+float3 tile(float2 p, float2 extent, int index, bool combined,
             device const uint *labels, texture2d<float> glyphs) {
-    float3 color = tilePaint(p, extent, index);
+    // Reserve the patterned gold tile for the combined maximum.
+    int paint = combined && index == 1 ? 3 : combined && index == 3 ? 1 : index;
+    float3 color = tilePaint(p, extent, paint);
     uint start = labels[index];
     uint length = labels[index + 1] - start;
-    float width = 15.0 * length;
+    float width = 7.5 * length;
     // Fit long amounts between the fixed pointers without truncating any digits.
     float scale = min(1.0, (extent.x*2 - 52) / (width + 52));
     p /= max(scale, 0.01);
@@ -108,9 +111,11 @@ float3 tile(float2 p, float2 extent, int index,
     if (abs(icon.x) < 12 && abs(icon.y) < 12) color = coin(color, icon, 10, 0);
     float x = p.x + width*0.5 - 13;
     if (x >= 0 && x < width && abs(p.y) < 20) {
-        uint column = min(uint(x / 15), length - 1);
-        uint glyph = labels[start + column];
-        float2 uv = float2(glyph*64 + 32 + (x - column*15 - 7.5)*2.6, 48 + p.y*2.6);
+        uint column = min(uint(x / 7.5), length - 1);
+        uint cell = labels[start + column];
+        uint glyph = cell >> 2;
+        float local = x - column*7.5 + (float(cell & 3) - 2)*3.75;
+        float2 uv = float2(glyph*64 + 32 + local*2.6, 48 + p.y*2.6);
         constexpr sampler linearSampler(coord::pixel, address::clamp_to_edge, filter::linear);
         float ink = glyphs.sample(linearSampler, uv).r;
         color = mix(color, float3(0.02), ink);
@@ -161,21 +166,31 @@ float3 reelColor(float3 scene, float2 p, float2 extent, constant WheelUniforms &
         float2 local = float2(p.x, (location - row)*100);
         float2 size = float2(extent.x - 16, 46);
         float edge = max(clip, roundedBox(local, size, 8));
-        if (edge < 1) color = mix(color, tile(local, size, index, labels, glyphs), coverage(edge));
+        if (edge < 1) color = mix(color, tile(local, size, index, u.pay.w > 0, labels, glyphs), coverage(edge));
     }
     return drawPointer(color, pointer);
 }
 
 fragment float4 wheelFragment(WheelVertex v [[stage_in]], constant WheelUniforms &u [[buffer(0)]],
-                              device const uint *labels [[buffer(1)]], texture2d<float> glyphs [[texture(0)]]) {
+                              device const uint *labels [[buffer(1)]], texture2d<float> glyphs [[texture(0)]],
+                              texture2d<float> artwork [[texture(1)]]) {
     float4 pos = v.position;
     float2 uv = pos.xy / u.screen;
     float2 p = (pos.xy - float2(u.screen.x*0.5, u.reel.z)) * (100 / u.reel.w);
     float2 extent = u.reel.xy * (50 / u.reel.w);
     float t = u.landed;
+    bool combined = u.pay.w > 0;
     float3 scene = stageColor(uv, u.screen.x / u.screen.y, u.clock, smoothstep(0.78, 1.12, t));
+    if (combined) {
+        float time = u.clock == 0 ? 1.4 : max(0.0, t - 1.52);
+        scene = jackpotStage(scene, uv, u.screen, time, smoothstep(1.52, 2.1, t));
+    }
     if (t < 1.0) {
         float3 board = reelColor(scene, p, extent, u, labels, glyphs);
+        if (combined) {
+            float2 header = (pos.xy - float2(0.5*u.screen.x, u.pay.x)) * 200 / u.pay.y;
+            board = payHeader(board, header, u.clock, artwork);
+        }
         scene = mix(board, scene, smoothstep(0.82, 1.0, t));
     }
 
@@ -187,7 +202,8 @@ fragment float4 wheelFragment(WheelVertex v [[stage_in]], constant WheelUniforms
             float burst = 1 - powr(1 - saturate((t - 1.1 - delay*0.22) / 0.95), 3.0);
             float collect = smoothstep(2.33 + delay*0.86, 3.05 + delay*0.86, t);
             float2 offset = float2(0.22*cos(angle), 0.17*sin(angle) + 0.078) * burst;
-            offset = mix(offset, float2(0, -0.34), collect);
+            float target = combined ? 0.45 - u.reel.z / u.screen.y : -0.34;
+            offset = mix(offset, float2(0, target), collect);
             offset.x += sin(collect * M_PI_F) * cos(angle)*0.09;
             float2 local = (uv - float2(0.5, u.reel.z / u.screen.y) - offset) * u.screen;
             float radius = u.reel.w * (0.18 + delay*0.14) * burst * (1 - collect);
@@ -208,12 +224,16 @@ fragment float4 wheelFragment(WheelVertex v [[stage_in]], constant WheelUniforms
         float opacity = 1 - smoothstep(1.86, 2.05, t);
         scene *= 1 - 0.28*opacity*exp(-max(0.0, distance)*0.07);
         if (distance < 1) {
-            float3 prize = tile(q, size, u.winner, labels, glyphs);
+            float3 prize = tile(q, size, u.winner, combined, labels, glyphs);
             prize = mix(float3(1), prize, coverage(distance + 4*expand));
             scene = mix(scene, prize, opacity*coverage(distance));
         }
     }
     scene *= 1 - u.dim*uv.y*0.48;
+    if (combined && t >= 1.87) {
+        float2 prize = (pos.xy - float2(u.screen.x * 0.5, 0.45*u.screen.y)) * 400 / u.pay.z;
+        scene = payAward(scene, prize, t, u.clock, u.pay.w, artwork);
+    }
     float pixel = 128 / u.buttonWidth;
     float2 button = (pos.xy - u.buttonCenter) * pixel;
     scene = drawPlunger(scene, button, u.pressDepth, u.showPointling ? u.playTime : 0, pixel);

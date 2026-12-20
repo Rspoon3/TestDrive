@@ -19,7 +19,15 @@ struct PointLabels {
                     glyphs[character] = UInt32(alphabet.count)
                     alphabet.append(character)
                 }
-                text.append(glyphs[character, default: 0])
+                // Use half-digit cells: a grouping separator takes one, a digit two.
+                // Encode the glyph and cell side together for a single lookup per pixel.
+                let glyph = glyphs[character, default: 0] << 2
+                if character.isNumber {
+                    text.append(glyph)
+                    text.append(glyph | 2)
+                } else {
+                    text.append(glyph | 1)
+                }
             }
         }
         offsets.append(UInt32(points.count + 1 + text.count))

@@ -1,0 +1,139 @@
+// Pay artwork is composed in a 400-unit coordinate space. The header is 200
+// units tall, the prize stage 400. Both use the same type, ribbon and stars.
+float3 rgb(uint hex);
+float roundedBox(float2 point, float2 halfSize, float radius);
+float coverage(float distance);
+float2 rotatePoint(float2 p, float angle);
+float3 coin(float3 color, float2 p, float radius, float turn);
+
+float3 payStar(float3 scene, float2 p, float radius, float tilt) {
+    if (dot(p,p) > 1.34*radius*radius) return scene;
+    p = rotatePoint(p, tilt);
+    float angle = atan2(p.x, -p.y);
+    float sector = 0.4*M_PI_F;
+    float local = angle - sector*round(angle/sector);
+    float2 folded = length(p)*float2(sin(local), cos(local));
+    float edge = dot(float2(abs(folded.x), folded.y - radius), float2(0.884, 0.468));
+    float3 face = mix(rgb(0xFFA000), rgb(0xFFFA80), saturate(0.62 - p.y/radius));
+    face = mix(face, rgb(0xFF9618), 0.50*step(local, 0.0));
+    scene = mix(scene, rgb(0xFF7B00), coverage(edge - 1.5));
+    scene = mix(scene, rgb(0xFFFAC0), coverage(edge - 0.65));
+    return mix(scene, face, coverage(edge + 0.4));
+}
+
+float3 payRibbon(float3 scene, float2 p) {
+    float x = abs(p.x);
+    float y = p.y - 0.00034*x*x;
+    if (x > 174 || abs(y) > 45) return scene;
+    float tails = max(max(112 - x, x - 151 - 0.83*abs(y - 9)), abs(y - 9) - 19);
+    float fold = max(max(111 - x, x - 129), abs(y - 19) - 9);
+    float face = roundedBox(float2(x, y), float2(128, 22), 6);
+    scene = mix(scene, rgb(0x490446), coverage(tails - 2));
+    scene = mix(scene, rgb(0xCD0759), coverage(tails));
+    scene = mix(scene, rgb(0x78034F), coverage(fold));
+    scene = mix(scene, rgb(0x580047), coverage(face - 3));
+    scene = mix(scene, rgb(0xFF97B5), coverage(face - 1.4));
+    float3 silk = mix(rgb(0xFF5690), rgb(0xE80065), saturate(0.5 + y/35));
+    silk += 0.09*(1 - smoothstep(0.0, 7.0, abs(x - 119)));
+    return mix(scene, silk, coverage(face));
+}
+
+float3 payText(float3 scene, float2 uv, texture2d<float> artwork, float time) {
+    if (any(uv < 0) || any(uv > 1)) return scene;
+    constexpr sampler s(address::clamp_to_edge, filter::linear);
+    float4 ink = artwork.sample(s, uv);
+    float band = abs(uv.x + uv.y*0.42 - (fract(time*0.37)*2 - 0.34));
+    float shine = 0.72*(1 - smoothstep(0.0, 0.07, band)) * max(0.0, ink.r - ink.b);
+    return scene*(1 - ink.a) + min(ink.rgb + shine, ink.aaa);
+}
+
+float3 payHeader(float3 scene, float2 p, float clock, texture2d<float> artwork) {
+    if (abs(p.x) > 210 || abs(p.y) > 100) return scene;
+    float2 crest = p + float2(0, 46);
+    float phase = 3.0*clock;
+    float2 q = float2(abs(crest.x), crest.y);
+    float r = length(crest);
+    float fan = 0.5 + 0.5*cos(21*atan2(q.y,q.x) + phase);
+    float glow = (1 - smoothstep(32.0, 181.0, r))*(1 - smoothstep(32.0, 54.0, abs(q.y)));
+    scene += float3(0.27, 0.056, 0.44)*glow*(0.50 + fan*fan);
+    scene = payStar(scene, q - float2(122, 4 + 3*sin(phase)), 21, -0.26 + 0.10*sin(phase));
+    scene = payStar(scene, q - float2(152, 24 - 3*sin(phase)), 10, 0.32);
+    scene = payRibbon(scene, p - float2(0, 20));
+    scene = payText(scene, float2(p.x + 200, p.y + 100)/float2(400, 600), artwork, clock);
+    float sparkle = stageSparkle(q - float2(97,-26), 8, phase) + stageSparkle(q - float2(148,-16), 5, 2*phase);
+    sparkle += stageSparkle(q - float2(135,114), 6, phase);
+    return mix(scene, float3(1,0.98,0.80), saturate(sparkle));
+}
+
+float3 payCrown(float3 scene, float2 p) {
+    float x = abs(p.x);
+    float spikes = min(1.24*x - 34, 32 - 0.94*x);
+    float edge = max(max(spikes - p.y, x + 0.24*p.y - 49), p.y - 24);
+    float3 gold = mix(rgb(0xFF8F00), rgb(0xFFF962), saturate(0.62 - p.y/42));
+    float stripe = saturate(0.84 - 0.012*x);
+    gold *= 0.9 + stripe*0.1 + 0.08*step(x, 21.0);
+    scene = mix(scene, rgb(0xCF3B16), coverage(edge - 3));
+    scene = mix(scene, rgb(0xFFF9B2), coverage(edge - 1.8));
+    scene = mix(scene, gold, coverage(edge));
+    float ball = min(length(p - float2(0,-34)), length(float2(x - 54, p.y + 18)));
+    scene = mix(scene, rgb(0xFFB000), coverage(ball - 7));
+    scene = mix(scene, rgb(0xFFF98A), coverage(ball - 5.2));
+    float gem = x*1.32 + abs(p.y + 2);
+    scene = mix(scene, rgb(0xFFFED4), coverage(gem - 15));
+    return mix(scene, p.x < 0 ? rgb(0xFE4A90) : rgb(0xC80160), coverage(gem - 11));
+}
+
+// Each reward lights a star in turn. For very large batches, group the
+// progress into twelve steps so the stars remain legible on a phone.
+float3 payTally(float3 scene, float2 p, float t, float spinCount) {
+    float n = min(12.0, spinCount);
+    float spacing = min(36.0, 298.0/n);
+    float i = round(p.x/spacing + (n - 1)*0.5);
+    if (i < 0 || i >= n) return scene;
+    float x = (i - (n - 1)*0.5)*spacing;
+    float2 q = p - float2(x, 138 - x*x*0.0008);
+    float age = t - (2.4 + 1.75*(i + 1)/n);
+    float lit = smoothstep(-0.06, 0.0, age);
+    float pop = 1 - smoothstep(0.0, 0.21, abs(age));
+    float r = spacing*(0.31 + 0.1*pop);
+    float3 star = payStar(scene, q, r, 0.001*x);
+    return mix(scene, star, 0.27 + 0.73*lit) + float3(0.75, 0.46, 0.07)*pop*exp(-dot(q,q)*0.004);
+}
+
+float3 payAward(float3 scene, float2 p, float t, float clock, float spinCount, texture2d<float> artwork) {
+    float appear = smoothstep(1.87, 2.22, t);
+    if (appear <= 0) return scene;
+    float2 local = p / (0.72 + 0.28*appear + 0.08*sin(appear*M_PI_F));
+    if (any(abs(local) > 202)) return scene;
+    float3 color = scene;
+    float2 q = float2(abs(local.x), local.y);
+    float border = roundedBox(local, float2(174, 73), 49);
+    color = mix(color, rgb(0x36045E), coverage(border - 6));
+    color = mix(color, rgb(0xFF8D04), coverage(border - 2));
+    color = mix(color, rgb(0xFFEF66), coverage(border));
+    color = mix(color, rgb(0xB8430D), coverage(border + 8));
+    color = mix(color, rgb(0xFFBE2B), coverage(border + 11));
+    float3 velvet = mix(rgb(0x7D19C3), rgb(0x370566), saturate((local.y+55)/100));
+    color = mix(color, velvet, coverage(border + 13));
+
+    // Running bulbs along the marquee and its rounded corners.
+    if (abs(border + 5.5) < 7) {
+        float2 d = abs(local) - float2(125,24);
+        float path = d.x < 0 ? q.x : d.y < 0 ? 217 - abs(local.y) : 125 + 43.5*atan2(d.x,d.y);
+        float bulb = round(path/16.7);
+        float light = length(float2(path - bulb*16.7, border + 5.5));
+        float hot = 0.65 + 0.35*cos(1.5*bulb - 8*clock);
+        color = mix(color, float3(1,1,0.94), hot*coverage(light - 3.35));
+    }
+
+    color = payCrown(color, local + float2(0, 148));
+    color = payStar(color, q - float2(95, -152), 19, -0.2);
+    color = payStar(color, q - float2(128, -137), 10, 0.1);
+    color = payRibbon(color, local - float2(0, 78));
+    color = payText(color, float2(local.x + 200, local.y + 400)/float2(400, 600), artwork, clock);
+    if (local.y > 98) color = payTally(color, local, t, spinCount);
+    float sparkle = stageSparkle(q - float2(173,-59), 13, 5*clock);
+    sparkle += stageSparkle(q - float2(149,57), 10, 4*clock);
+    color = mix(color, float3(1), saturate(sparkle));
+    return mix(scene, color, appear*(1 - smoothstep(6.31, 6.5, t)));
+}
