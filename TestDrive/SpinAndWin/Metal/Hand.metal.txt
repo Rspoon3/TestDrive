@@ -1,0 +1,48 @@
+// Coordinates inside the pointing hand use a 144 × 156 drawing area.
+float handDistance(float2 p) {
+    float2 thumb = p - float2(18.5, 81);
+    float2 axis = float2(46, -51);
+    thumb -= axis * saturate(dot(thumb, axis) / dot(axis, axis));
+    float thumbEdge = length(thumb) - 10.5;
+
+    if (p.y > 92.0) {
+        // Four round fingertips. Keep the joints filled up to the shorter finger.
+        float4 x = p.x - float4(55.5, 78.5, 101.5, 124.5);
+        float4 y = max(p.y - float4(136, 102, 98, 92), 0.0);
+        float4 d = x*x + y*y;
+        float tips = sqrt(min(min(d.x, d.y), min(d.z, d.w))) - 11.5;
+        float joints = min(max(abs(p.x - 67.0) - 5.0, p.y - 102.0),
+                           max(abs(p.x - 90.0) - 5.0, p.y - 98.0));
+        return min(thumbEdge, min(tips, joints));
+    }
+
+    float2 palm = float2(p.x - 90.0, min(p.y - 47.0, 0.0));
+    // Taper the left side into the thumb while keeping the outline eight units wide.
+    palm.x += 0.09 * min(palm.x, 0.0) * smoothstep(0.0, 23.0, -palm.y);
+    float dome = (length(palm * float2(1, 46.0/39.0)) - 46.0)
+        * mix(1.0, 39.0/46.0, saturate(-palm.y/39.0));
+    return min(dome, thumbEdge);
+}
+
+float3 drawHand(float3 scene, float2 p, float clock, float pixel) {
+    if (abs(p.x) > 120.0 || p.y < -240.0 || p.y > 32.0) return scene;
+    float phase = fract(clock);
+    float aa = 0.6 * pixel;
+    if (phase > 0.45 && p.y > -74.0) {
+        float ripple = (phase - 0.45) / 0.55;
+        float scale = 0.8 + 1.6*ripple;
+        float2 radii = float2(44, 18);
+        float2 q = (p + float2(0, 21)) / radii;
+        float radius = length(q);
+        float edge = abs(radius - scale) * max(radius, 0.05) / max(0.001, length(q / radii)) - 3.0*scale;
+        float opacity = 0.35 * sin(M_PI_F*ripple);
+        scene = mix(scene, float3(1), opacity * (1.0 - smoothstep(-aa, aa, edge)));
+    }
+
+    float drop = 28.0 * (1.0 - cos(2.0*M_PI_F*phase));
+    float2 q = p + float2(54, 236 - drop);
+    float d = handDistance(q);
+    float3 gold = mix(float3(1, 0.72, 0.03), float3(1, 0.67, 0), saturate(q.y/156.0));
+    float3 hand = mix(gold, float3(1, 1, 0.62), smoothstep(-aa, aa, d));
+    return mix(hand, scene, smoothstep(8.0 - aa, 8.0 + aa, d));
+}

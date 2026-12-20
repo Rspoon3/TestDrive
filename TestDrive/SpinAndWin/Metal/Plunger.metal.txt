@@ -1,0 +1,32 @@
+// The native button owns touch and accessibility. Drawing the plunger in this pass
+// lets the hand, the diving Pointling and the curtain pass in front of it.
+float plungerOval(float2 p, float2 radii, float pixel) {
+    float2 q = p / radii;
+    float d = (dot(q, q) - 1) / max(0.001, 2 * length(q / radii));
+    return 1 - smoothstep(-0.6 * pixel, 0.6 * pixel, d);
+}
+
+float3 drawPlunger(float3 scene, float2 p, float depth, float time, float pixel) {
+    if (time > 0 && time < 0.38) {
+        float ripple = plungerOval(p - float2(0, 4), float2(134, 52) * (0.62 + time*1.75), pixel);
+        scene = mix(scene, float3(1), ripple * (1 - smoothstep(0.05, 0.38, time)));
+    }
+    if (abs(p.x) > 66 || abs(p.y) > 42) return scene;
+
+    float3 orange = float3(1, 0.61, 0.03);
+    float2 base = p - float2(0, 3);
+    float2 edge = float2(p.x, max(base.y - 8, 0.0));
+    if (base.y >= 0) scene = mix(scene, orange, plungerOval(edge, float2(64, 29), pixel));
+    float shadow = smoothstep(-pixel, pixel, base.y + 0.306*base.x) *
+                   smoothstep(-pixel, pixel, 28.0 - base.x + 0.306*base.y);
+    float3 gold = mix(float3(1, 0.91, 0.36), orange, shadow);
+    scene = mix(scene, gold, plungerOval(base, float2(64, 29), pixel));
+
+    // The cap sinks a second time on impact, before the reel starts moving.
+    float impact = smoothstep(1.08, 1.14, time) * (1 - smoothstep(1.26, 1.36, time));
+    float2 cap = p + float2(0, 20 * (1 - max(depth, impact)));
+    float2 stem = float2(p.x, min(0.0, cap.y) + max(0.0, p.y - 1));
+    scene = mix(scene, float3(0.35, 0.16, 0.4), plungerOval(stem, float2(46, 20), pixel));
+    scene = mix(scene, float3(0.76, 0.37, 0.86), plungerOval(cap, float2(46, 19), pixel));
+    return mix(scene, float3(0.60, 0.04, 0.76), plungerOval(cap + float2(0, 3.5), float2(43, 16.5), pixel));
+}

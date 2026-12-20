@@ -7,6 +7,7 @@ struct MetalWheelView: UIViewRepresentable {
     let points: [Int]
     let layout: SpinLayout
     let isPlaying: Bool
+    let buttonPressed: Bool
     @Binding var failed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -34,7 +35,8 @@ struct MetalWheelView: UIViewRepresentable {
     func updateUIView(_ view: MTKView, context: Context) {
         context.coordinator?.layout = layout
         context.coordinator?.reduceMotion = reduceMotion
-        view.preferredFramesPerSecond = isPlaying ? 60 : 15
+        context.coordinator?.buttonPressed = buttonPressed
+        view.preferredFramesPerSecond = 60
         view.isPaused = scenePhase != .active || (reduceMotion && !isPlaying)
         if view.isPaused && scenePhase == .active { view.draw() }
     }

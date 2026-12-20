@@ -21,6 +21,8 @@ SpinAndWinView(points: [17, 87_654, 17], winningIndex: 1) { points in
 
 `WheelSpin` computes the position from elapsed time. `SpinAndWinModel` chooses the outcome once and coordinates the reveal, score and reset. Reduce Motion skips the reel movement and coin flight.
 
-`WheelRenderer` draws a full-screen triangle in an `MTKView`. The fragment shader draws the stage, tiles, pointers, winning tile and coins. `PointLabels` uploads formatted numbers as glyph indices into a shared texture atlas. The shader source files use the `.metal.txt` extension so Xcode bundles them as resources for runtime compilation. SwiftUI supplies the controls, character animation, score and curtains.
+`WheelRenderer` draws a full-screen triangle in an `MTKView`. The vertex shader interpolates Pointling’s flight, cape, and gaze. The fragment shader draws the character, pointing hand, button, and curtains over the stage, reel, and coins. The button position anchors both Pointling’s landing and the native hit target.
+
+`PointLabels` uploads formatted numbers as glyph indices into a shared texture atlas. The shader source files use the `.metal.txt` extension so Xcode bundles them as resources for runtime compilation. SwiftUI handles button interaction, accessibility, the score, and the close and skip controls.
 
 The TestDrive scheme runs the motion and renderer tests with **Product → Test**.

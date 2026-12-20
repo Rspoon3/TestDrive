@@ -11,6 +11,9 @@ final class WheelRenderer: NSObject, MTKViewDelegate {
 
     var layout: SpinLayout
     var reduceMotion = false
+    var buttonPressed = false
+    private var pressDepth: Float = 0
+    private var lastFrame = CACurrentMediaTime()
 
     // Keep this layout in sync with WheelUniforms in Wheel.metal.txt.
     private struct Uniforms {
@@ -22,6 +25,13 @@ final class WheelRenderer: NSObject, MTKViewDelegate {
         var landed: Float
         var count: Int32
         var winner: Int32
+        var buttonCenter: SIMD2<Float>
+        var buttonWidth: Float
+        var pressDepth: Float
+        var playTime: Float
+        var curtainTime: Float
+        var showHint: UInt32
+        var showPointling: UInt32
     }
 
     init(device: MTLDevice, model: SpinAndWinModel, points: [Int], layout: SpinLayout) throws {
@@ -33,7 +43,7 @@ final class WheelRenderer: NSObject, MTKViewDelegate {
         labels = try PointLabels(device: device, points: points)
 
         // Like Army Men's renderer, ship source in the bundle and compile once per renderer.
-        let shaders = try ["Stage", "Wheel"].map { name in
+        let shaders = try ["Stage", "Plunger", "Hand", "Pointling", "Curtains", "Wheel"].map { name in
             guard let url = Bundle.main.url(forResource: name + ".metal", withExtension: "txt") else {
                 throw RenderError.missingShader
             }
@@ -65,7 +75,11 @@ final class WheelRenderer: NSObject, MTKViewDelegate {
         let position = model.advance(at: now)
         let spin = model.spin
         let elapsed = spin.map { now - $0.landsAt } ?? -1
-        let reset = spin == nil || elapsed >= 5.05
+        let reset = spin == nil || elapsed >= WheelSpin.curtainMidpoint
+        let animated = !reduceMotion && spin?.reduceMotion != true
+        let step = animated ? Float((now - lastFrame) / 0.08) : 1
+        pressDepth = max(0, min(1, pressDepth + (buttonPressed ? step : -step)))
+        lastFrame = now
         let scale = view.drawableSize.height / layout.size.height
         let wheel = layout.wheel
         let pitch = Float(layout.pitch * scale)
@@ -73,15 +87,23 @@ final class WheelRenderer: NSObject, MTKViewDelegate {
         let dim = spin.map { max(0, 1 - (now - $0.startedAt) * 6) } ?? 1
         var uniforms = Uniforms(
             screen: SIMD2(Float(view.drawableSize.width), Float(view.drawableSize.height)),
-            clock: reduceMotion ? 0 : Float(now - createdAt),
+            clock: animated ? Float(now - createdAt) : 0,
             dim: reset ? 1 : Float(dim),
             reel: reel,
             position: reset ? 0 : Float(position.truncatingRemainder(dividingBy: Double(count))),
             landed: reset ? -1 : spin?.reduceMotion == true ? 1.05 : Float(elapsed),
             count: Int32(count),
-            winner: Int32(spin?.winningIndex ?? 0)
+            winner: Int32(spin?.winningIndex ?? 0),
+            buttonCenter: SIMD2(Float(layout.buttonCenter.x * scale), Float(layout.buttonCenter.y * scale)),
+            buttonWidth: Float(layout.buttonWidth * scale),
+            pressDepth: pressDepth,
+            playTime: Float(spin.map { now - $0.startedAt } ?? 0),
+            curtainTime: animated ? Float(elapsed - WheelSpin.curtainMidpoint) : -1,
+            showHint: reset ? 1 : 0,
+            showPointling: animated && !reset ? 1 : 0
         )
         encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
         encoder.setFragmentBuffer(labels.indices, offset: 0, index: 1)
         encoder.setFragmentTexture(labels.atlas, index: 0)

@@ -10,6 +10,8 @@ struct WheelSpin: Equatable {
 
     static let entrance = 1.35
     static let duration = 4.0
+    /// Time after landing when the curtains completely cover the reel.
+    static let curtainMidpoint = 5.05
 
     init(startedAt: TimeInterval, count: Int, winningIndex: Int, reduceMotion: Bool) {
         self.startedAt = startedAt

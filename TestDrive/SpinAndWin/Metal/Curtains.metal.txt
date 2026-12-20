@@ -1,0 +1,32 @@
+float3 drawCurtains(float3 scene, float2 uv, float2 screen, float closed) {
+    if (closed <= 0.0) return scene;
+    float3 purple = float3(96, 27, 202) / 255.0;
+    float3 shadow = float3(79, 18, 173) / 255.0;
+    float aa = 0.75 / screen.x;
+
+    // Draw the panels from the rail first, letting the lower folds trail behind.
+    float bow = uv.y * uv.y;
+    float gap = (1.0 - closed) * (0.52 + 0.60*closed*bow);
+    float x = abs(uv.x - 0.5 + 0.045*closed*closed*bow) - gap;
+    float fold = min(abs(x), abs(x - 0.10));
+    fold = min(fold, min(abs(x - 0.19), abs(x - 0.31)));
+    fold = min(fold, abs(x - 0.42));
+    float3 fabric = mix(shadow, purple, smoothstep(0.016 - aa, 0.016 + aa, fold));
+    scene = mix(scene, fabric, smoothstep(-aa, aa, x + aa*closed));
+
+    // The scalloped valance drops before the two panels meet.
+    float span = min(screen.x, screen.y);
+    float y = uv.y * screen.y/span + 0.38*(1.0 - smoothstep(0.0, 0.35, closed));
+    if (y > 0.38) return scene;
+    aa = 0.75 / span;
+    float mid = abs(uv.x - 0.5);
+    float side = length(float2(mid - 0.785, y + 0.025));
+    float center = length(float2(mid, y + 0.10)) - 0.35;
+    float edge = min(center, side - 0.475);
+    float bands = min(abs(side - 0.37), abs(side - 0.32));
+    bands = min(bands, abs(length(float2(mid, y + 0.14)) - 0.28));
+    bands = min(bands, abs(length(float2(mid, y + 0.18)) - 0.226));
+    float trim = min(abs(edge + 0.016), bands);
+    float3 valance = mix(shadow, purple, smoothstep(0.016 - aa, 0.016 + aa, trim));
+    return mix(scene, valance, 1.0 - smoothstep(-aa, aa, edge));
+}

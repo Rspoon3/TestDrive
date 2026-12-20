@@ -1,0 +1,180 @@
+// The vertex stage evaluates the flight once per triangle vertex. The fragment
+// stage draws the individual shapes in head-local units (the head radius is 39).
+struct WheelVertex {
+    float4 position [[position]];
+    float4 head [[flat]];    // center in screen pixels, local units per pixel, body angle
+    float4 face [[flat]];    // eye offset, pupil rotation, blink
+    float4 motion [[flat]];  // pupil offset, cape angle, knee compression
+    float capeLength [[flat]];
+};
+
+struct FlightKey {
+    float time;
+    float3 head;     // center and radius in a 780 x 1108 design frame
+    float3 drape;    // continuous body and cape angles in degrees, cape length
+    float3 eye;      // offset and twist
+};
+
+constant FlightKey flight[] = {
+    {0.000, {-220,1070,148}, {  48,  48, 82}, { 12,-12, 53}},
+    {0.067, { -86, 983,148}, {  48,  48, 82}, { 12,-12, 53}},
+    {0.117, { 108, 865,148}, {  48,  48, 82}, { 12,-12, 53}},
+    {0.150, { 290, 736, 95}, {  48,  48, 82}, { 12,-12, 53}},
+    {0.167, { 364, 684, 75}, {  48,  48, 82}, { 12,-12, 53}},
+    {0.200, { 475, 606, 50}, {  48,  54, 82}, { 12,-14, 53}},
+    {0.317, { 554, 552, 40}, {  29,  40, 75}, {  9,-19, 30}},
+    {0.367, { 552, 546, 39}, { -14,   5, 76}, { -6,-20,-16}},
+    {0.417, { 518, 470, 39}, { -28, -23, 79}, { -5,-18,-26}},
+    {0.500, { 452, 356, 39}, { -25, -24, 82}, { -8,-13,-32}},
+    {0.583, { 419, 336, 39}, { -24, -32, 84}, { -9, -8,-39}},
+    {0.667, { 404, 328, 39}, { -20, -58, 86}, { -8, -4,-46}},
+    {0.783, { 386, 354, 39}, { -56,-133, 97}, { -7,  8,-66}},
+    {0.867, { 380, 440, 39}, {-121,-159,118}, { -3, 17,-88}},
+    {0.950, { 380, 628, 39}, {-144,-169,128}, { -1, 23,-94}},
+    {1.033, { 380, 825, 39}, {-180,-179,131}, { -1, 23,-98}},
+    {1.117, { 389, 962, 39}, {-234,-191,115}, { -4, 14,-134}},
+    {1.167, { 390, 965, 39}, {-263,-221,105}, { -5, 13,-138}},
+    {1.250, { 390, 965, 39}, {-276,-235, 78}, { -4, 13,-138}},
+    {1.283, { 380, 915, 39}, {-324,-292, 91}, {  0, 10,-124}},
+    {1.383, { 351, 871, 39}, {-435,-357, 98}, {-22, -5,-40}},
+    {1.450, { 322, 862, 39}, {-560,-456, 87}, {-12,  5,-50}},
+    {1.550, { 298, 868, 39}, {-650,-542, 80}, {  8, 11,-28}},
+    {1.617, { 272, 914, 39}, {-706,-546, 89}, { 15,  7, 10}},
+    {1.700, { 266, 948, 39}, {-722,-561, 93}, { 15,  4, 16}},
+    {1.783, { 268, 955, 39}, {-720,-682, 59}, {  0,  7,  0}},
+    {1.867, { 268, 955, 39}, {-720,-720, 60}, {  0,  0,  0}},
+    {1.967, { 265, 950, 39}, {-720,-720, 62}, {  0,  0,  0}},
+    {2.067, { 265, 944, 39}, {-720,-720, 64}, {  0,  0,  0}}
+};
+
+void pointlingPose(thread WheelVertex &out, float t, float2 button, float unit) {
+    const int last = int(sizeof(flight)/sizeof(FlightKey)) - 1;
+    int i = last - 1;
+    while (i > 0 && flight[i].time > t) --i;
+    FlightKey a = flight[i], b = flight[i + 1];
+    float f = saturate((t - a.time) / (b.time - a.time));
+    float3 head = mix(a.head, b.head, f);
+    float3 drape = mix(a.drape, b.drape, f);
+    float2 angle = drape.xy * (M_PI_F / 180);
+    out.capeLength = drape.z;
+    float3 eye = mix(a.eye, b.eye, f);
+
+    // The dive spans the screen; the bounce and stance stay anchored to the button.
+    float2 scale = mix(button / float2(390, 997), float2(unit), smoothstep(0.2, 0.45, t));
+    scale.y = mix(button.y/997, unit, smoothstep(0.95, 1.11, t));
+    float2 center = button + (head.xy - float2(390, 997)) * scale;
+    out.head = float4(center, 39 / (head.z * unit), angle.x);
+
+    float cycle = fmod(max(0.0, t - 2.067), 1.867);
+    bool blink = (t >= 1.117 && t < 1.367) || (t >= 1.783 && t < 1.867)
+              || (cycle >= 1 && cycle < 1.09);
+    float2 gaze = eye.xy * 0.61;
+    if (t < 0.33) gaze.x += 4;
+    if (t >= 1.867) {
+        gaze = t < 1.967 ? float2(10,0) : t < 2.067 ? float2(-5,-3) :
+               cycle < 0.383 ? float2(-9,-6) : cycle < 0.80 ? float2(-11,-1) :
+               cycle < 0.833 ? float2(5,-2) : cycle < 1.55 ? float2(12,-2) :
+               cycle < 1.633 ? float2(3,2) : float2(-11,3);
+    }
+    out.face = float4(eye.xy, eye.z * (M_PI_F / 180), float(blink));
+    float crouch = t > 1.65 ? saturate((head.y - 944)/11) : 0;
+    out.motion = float4(gaze, angle.y, crouch);
+}
+
+float2 rotatePoint(float2 p, float angle);
+
+float pointlingMask(float d, float pixel) {
+    return 1 - smoothstep(-0.6*pixel, 0.6*pixel, d);
+}
+
+float3 drawPointling(float3 scene, WheelVertex v, float time) {
+    float pixel = v.head.z;
+    float2 p = (v.position.xy - v.head.xy) * pixel;
+    float trail = smoothstep(0.17, 0.26, time) * (1 - smoothstep(0.29, 0.60, time));
+    if (any(abs(p) > 140 + 80*trail)) return scene;
+
+    float3 pink = float3(251, 81, 160)/255;
+    float3 shade = float3(170, 64, 109)/255;
+    float3 ink = float3(90, 48, 15)/255;
+    float3 blue = float3(44, 136, 255)/255;
+    float3 lining = float3(56, 95, 143)/255;
+    float3 paper = float3(1, 0.992, 0.988);
+    float3 color = scene;
+    float2 legs = rotatePoint(p, -v.head.w);
+    float crouch = v.motion.w;
+
+    if (trail > 0) {
+        float2 jet = legs - float2(0, 36);
+        float3 x = jet.x - float3(-8,0,8);
+        float3 y = jet.y - clamp(jet.y, 0.0, float3(67, 101, 75)*trail);
+        float3 d = x*x + y*y;
+        color = mix(color, paper, pointlingMask(sqrt(min(d.x, min(d.y, d.z))) - 4.6*sqrt(trail), pixel));
+    }
+
+    // The outside of the cape trails the shoulders, then folds back over its lining.
+    float2 cape = rotatePoint(p, -v.motion.z);
+    float tumble = smoothstep(0.56, 0.79, time) * (1 - smoothstep(1.72, 1.87, time));
+    float drop = saturate(cape.y / v.capeLength);
+    float fold = sin(11*time + 5*drop);
+    cape.x += tumble*drop*(13*fold + 7*cos(17*time));
+    float side = abs(cape.x);
+    float flare = 37 + 7*drop*(2 - drop);
+    float outer = mix(flare, 33 - 27*smoothstep(0.34, 1.05, drop), tumble);
+    float inner = 35 + 1.2*drop + 2*crouch;
+    float hem = 49 + 5*powr(side/37, 2.0) - cape.x*0.06;
+    float airborne = 1 - smoothstep(0.29, 0.51, time);
+    hem = mix(hem, v.capeLength - 0.006*side*side, airborne);
+    hem = mix(hem, v.capeLength*(0.72 + 0.28*smoothstep(-8.0, 9.0, cape.x)), tumble);
+    float panel = max(side - outer, max(4 - cape.y, cape.y - hem));
+    float trim = max(max(inner - side, side - outer), max(4 - cape.y, cape.y - 64 + 0.84*(side - inner)));
+    // As the cape turns edge-on, one blue fold comes across the back of the lining.
+    float turned = smoothstep(0.99, 1.11, time);
+    float edge = mix(cape.x, -cape.x, turned);
+    float sweep = mix(19.0, 30.0, smoothstep(1.22, 1.40, time));
+    float flap = max(max(4 - cape.y, cape.y - v.capeLength + 0.45*side),
+                     max(outer - sweep - edge, side - outer));
+    trim = mix(trim, flap, tumble);
+    color = mix(color, lining, pointlingMask(panel, pixel));
+    color = mix(color, blue, pointlingMask(trim, pixel));
+
+    // Separate knee bends, two-tone leggings, flared toes and diagonal boot shadows.
+    float kick = smoothstep(0.31, 0.49, time) * (1 - smoothstep(1.62, 1.78, time));
+    legs.y += 11*crouch + kick*(legs.x < 0 ? 9 : -1);
+    float bend = 1 - smoothstep(0.0, 14.0, abs(legs.y - 45));
+    float x = abs(legs.x - 2.2) - (9*crouch + 6*kick)*bend;
+    float y = legs.y;
+    float cuff = max(abs(x - 20) - 11, abs(y - 34) - 11);
+    color = mix(color, lining, pointlingMask(cuff, pixel));
+    float knee = max(max(9 - x, x - 31 + 3*saturate((47-y)/10)), max(43 - 0.32*(x - 9) - y, y - 56));
+    float3 fabric = mix(blue, float3(91, 163, 251)/255, pointlingMask(23 - x, pixel));
+    color = mix(color, fabric, pointlingMask(knee, pixel));
+    float toe = 32 + 0.07*(y - 55) + max(0.0, y - 69)*0.91;
+    float boot = max(max(9.3 - x, x - toe), abs(y - 64) - 9);
+    float heel = x - 9.3 - (y - 55)*0.58;
+    float sole = 73 - y - airborne*max(0.0, 7.5 - 0.14*abs(x - 20));
+    float3 leather = mix(pink, shade, pointlingMask(min(heel, sole), pixel));
+    color = mix(color, leather, pointlingMask(boot, pixel));
+
+    // The shaded crescent stays on the lower left even while the body flips.
+    float silhouette = length(p) - 39;
+    if (silhouette > pixel) return color;
+    float3 head = mix(shade, pink, pointlingMask(length(p - float2(3, -6)) - 39, pixel));
+    float2 eye = p - v.face.xy;
+    if (v.face.w > 0) {
+        float2 lid = rotatePoint(eye, -v.face.z);
+        float width = time < 1.867 ? 19 : 23;
+        float k = min(abs(lid.x) / width, 1.0);
+        float2 d = float2(max(0.0, abs(lid.x) - width), lid.y - (3.2 - 4.1*k*k));
+        head = mix(head, ink, pointlingMask(length(d) - 1.85, pixel));
+    } else {
+        // Foreshorten the eye as it turns around the sphere. Clip the plus to the rim.
+        eye += v.face.xy * dot(eye, v.face.xy) * 0.00093;
+        float rim = length(eye - float2(0.8, -1.0)) - 23.2;
+        head = mix(head, shade, pointlingMask(rim, pixel));
+        float2 cross = abs(rotatePoint(eye - v.motion.xy, -v.face.z));
+        float mark = length(float2(min(cross.x, cross.y), max(0.0, max(cross.x, cross.y) - 9.5))) - 2.3;
+        float3 sclera = mix(paper, ink, pointlingMask(mark, pixel));
+        head = mix(head, sclera, pointlingMask(length(eye - float2(0.4, 0)) - 22.7, pixel));
+    }
+    return mix(color, head, pointlingMask(silhouette, pixel));
+}

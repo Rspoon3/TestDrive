@@ -47,10 +47,10 @@ final class SpinAndWinModel {
         } else if phase == .spinning {
             result = selectedPoints
             phase = .revealing
-        } else if elapsed >= (spin.reduceMotion ? 2.5 : 5.55) {
+        } else if elapsed >= (spin.reduceMotion ? 2.5 : WheelSpin.curtainMidpoint + 0.5) {
             reset()
             return 0
-        } else if !spin.reduceMotion && elapsed >= 4.55 {
+        } else if !spin.reduceMotion && elapsed >= WheelSpin.curtainMidpoint - 0.5 {
             phase = .closing
         } else if elapsed >= (spin.reduceMotion ? 0.5 : 1.1) {
             phase = .counting

@@ -8,10 +8,20 @@ struct WheelUniforms {
     float landed;      // seconds relative to the exact stop
     int count;
     int winner;
+    float2 buttonCenter;
+    float buttonWidth;
+    float pressDepth;
+    float playTime;
+    float curtainTime;  // relative to the instant the covered reel resets
+    uint showHint;
+    uint showPointling;
 };
 
-vertex float4 wheelVertex(uint id [[vertex_id]]) {
-    return float4(id == 1 ? 3 : -1, id == 2 ? 3 : -1, 0, 1);
+vertex WheelVertex wheelVertex(uint id [[vertex_id]], constant WheelUniforms &u [[buffer(0)]]) {
+    WheelVertex out = {};
+    out.position = float4(id == 1 ? 3 : -1, id == 2 ? 3 : -1, 0, 1);
+    if (u.showPointling) pointlingPose(out, u.playTime, u.buttonCenter, u.buttonWidth / 128);
+    return out;
 }
 
 float3 rgb(uint hex) {
@@ -143,8 +153,9 @@ float3 reelColor(float3 scene, float2 p, float2 extent, constant WheelUniforms &
     return color;
 }
 
-fragment float4 wheelFragment(float4 pos [[position]], constant WheelUniforms &u [[buffer(0)]],
+fragment float4 wheelFragment(WheelVertex v [[stage_in]], constant WheelUniforms &u [[buffer(0)]],
                               device const uint *labels [[buffer(1)]], texture2d<float> glyphs [[texture(0)]]) {
+    float4 pos = v.position;
     float2 uv = pos.xy / u.screen;
     float2 p = (pos.xy - float2(u.screen.x*0.5, u.reel.z)) * (100 / u.reel.w);
     float2 extent = u.reel.xy * (50 / u.reel.w);
@@ -189,5 +200,12 @@ fragment float4 wheelFragment(float4 pos [[position]], constant WheelUniforms &u
             scene = mix(scene, prize, opacity*coverage(distance));
         }
     }
-    return float4(scene * (1 - u.dim*uv.y*0.48), 1);
+    scene *= 1 - u.dim*uv.y*0.48;
+    float pixel = 128 / u.buttonWidth;
+    float2 button = (pos.xy - u.buttonCenter) * pixel;
+    scene = drawPlunger(scene, button, u.pressDepth, u.showPointling ? u.playTime : 0, pixel);
+    if (u.showHint) scene = drawHand(scene, button, u.clock, pixel);
+    if (u.showPointling) scene = drawPointling(scene, v, u.playTime);
+    float closed = 1 - smoothstep(0.10, 0.5, abs(u.curtainTime));
+    return float4(drawCurtains(scene, uv, u.screen, closed), 1);
 }

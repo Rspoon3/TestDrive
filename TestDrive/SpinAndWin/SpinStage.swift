@@ -9,6 +9,7 @@ struct SpinStage: View {
 
     @State private var model = SpinAndWinModel()
     @State private var failed = false
+    @State private var buttonPressed = false
     @State private var tick = SpinSound("ReelTick")
     @State private var chime = SpinSound("PrizeChime")
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -28,28 +29,20 @@ struct SpinStage: View {
                                            description: Text("The prize wheel could not start on this device."))
                 } else {
                     MetalWheelView(model: model, points: points, layout: layout,
-                                   isPlaying: model.phase != .ready, failed: $failed)
+                                   isPlaying: model.phase != .ready, buttonPressed: buttonPressed,
+                                   failed: $failed)
                         .accessibilityHidden(true)
 
-                    SpinButton(showHint: model.phase == .ready, action: play)
+                    SpinButton(isPressed: $buttonPressed, action: play)
                         .frame(width: layout.buttonWidth, height: layout.buttonWidth * 0.625)
                         .position(layout.buttonCenter)
                         .disabled(model.phase != .ready)
                         .accessibilityHint("Spin the prize wheel")
 
-                    if let spin = model.spin {
-                        if !spin.reduceMotion {
-                            StageGuest(startedAt: spin.startedAt, buttonCenter: layout.buttonCenter,
-                                       buttonWidth: layout.buttonWidth)
-                        }
-                        if let result = model.result, model.phase == .counting {
-                            SpinScore(points: result, spin: spin)
-                                .frame(width: size.width * 0.86)
-                                .position(x: size.width * 0.5, y: max(safe.top + 32, size.height * 0.127))
-                        }
-                        if model.phase == .closing {
-                            SpinCurtain(landsAt: spin.landsAt)
-                        }
+                    if let spin = model.spin, let result = model.result, model.phase == .counting {
+                        SpinScore(points: result, spin: spin)
+                            .frame(width: size.width * 0.86)
+                            .position(x: size.width * 0.5, y: max(safe.top + 32, size.height * 0.127))
                     }
                 }
             }
