@@ -118,12 +118,40 @@ float3 tile(float2 p, float2 extent, int index,
     return color;
 }
 
+// Distance to a sloping edge joined tangentially to a circular nose.
+float pointerEdge(float2 p, float center, float radius, float slope) {
+    float2 q = p - float2(center, 0);
+    float2 normal = normalize(float2(slope, 1));
+    return (q.x > slope*q.y ? length(q) : dot(q, normal)) - radius;
+}
+
+// Both indicators use the same coordinates: x increases inward from the outer
+// wheel frame and y is the distance above or below the selected row's center.
+float3 drawPointer(float3 color, float2 p) {
+    if (p.x < -36 || p.x > 62 || p.y > 70) return color;
+    // The orange face and white outline share a flush back, with different tip radii.
+    float outline = max(-12 - p.x, pointerEdge(p, 26.68, 11.05, 0.7864));
+    float face = pointerEdge(p, 27.25, 4.74, 0.7766);
+    float d = max(0.0, outline);
+    float shadow = 0.235*exp(-d*(0.066 + 0.006*d)) + 0.115*exp(-0.31*d);
+    color *= 1 - shadow*smoothstep(-15.5, 11.5, p.x);
+    float3 pointer = mix(float3(1), rgb(0xFF9D00), coverage(face));
+    return mix(color, pointer, coverage(outline));
+}
+
 float3 reelColor(float3 scene, float2 p, float2 extent, constant WheelUniforms &u,
                  device const uint *labels, texture2d<float> glyphs) {
     float box = roundedBox(p, extent, 28);
+    float2 pointer = float2(extent.x - abs(p.x), abs(p.y));
+    // Join the sloping supports to the frame before antialiasing so the rim
+    // continues around each pointer without a vertical seam or an extra point.
+    float diagonal = (pointer.y - 0.697*pointer.x - 56) * 0.82;
+    float support = max(-12 - pointer.x, pointer.x - 6);
+    float rim = min(box, max(support, diagonal));
+    float inset = min(box + 4, max(support, diagonal + 6));
     float3 color = scene * (1 - 0.4 * exp(-max(box, 0.0)*0.036));
-    color = mix(color, float3(1), coverage(box));
-    color = mix(color, rgb(0x651BCD), coverage(box + 4));
+    color = mix(color, float3(1), coverage(rim));
+    color = mix(color, rgb(0x651BCD), coverage(inset));
     color = mix(color, rgb(0x310969), coverage(box + 8));
     float clip = roundedBox(p, extent - 16, 16);
     if (clip < 1) {
@@ -135,22 +163,7 @@ float3 reelColor(float3 scene, float2 p, float2 extent, constant WheelUniforms &
         float edge = max(clip, roundedBox(local, size, 8));
         if (edge < 1) color = mix(color, tile(local, size, index, labels, glyphs), coverage(edge));
     }
-    // Mirrored, stationary indicators in front of the reel.
-    float2 tip = float2(extent.x - abs(p.x), abs(p.y));
-    if (tip.x < 68 && tip.y < 78) {
-        if (tip.x < 4) {
-            float flange = max(-12.0 - tip.x, (tip.y - 46.0 + tip.x*0.7)*0.82);
-            color = mix(color, float3(1), coverage(flange));
-            color = mix(color, rgb(0x651BCD), coverage(flange + 4));
-        }
-        float2 q = tip - float2(27, 0);
-        float edge = (q.x > q.y*0.78 ? length(q) : dot(q, float2(0.615, 0.788))) - 10;
-        float arrow = max(-12.0 - tip.x, edge);
-        color *= 1 - 0.46 * exp(-max(arrow, 0.0)*0.15);
-        color = mix(color, float3(1), coverage(arrow));
-        color = mix(color, rgb(0xFFA000), coverage(max(-12.0 - tip.x, edge + 5.5)));
-    }
-    return color;
+    return drawPointer(color, pointer);
 }
 
 fragment float4 wheelFragment(WheelVertex v [[stage_in]], constant WheelUniforms &u [[buffer(0)]],
