@@ -1,3 +1,6 @@
+#ifndef CLOUD_BAND
+#define CLOUD_BAND 0.0
+#endif
 constant float2 moonCenter = float2(0.497, 0.47);
 constant float moonScale = 0.60;
 
@@ -26,7 +29,7 @@ float vaporDensity(float3 p, float edge) {
     return smoothstep(0.30, 0.72, n + edge);
 }
 
-float3 cloudBank(float3 sky, float2 uv, float cycle, float band) {
+float4 cloudBank(float2 uv, float cycle, float band) {
     float2 toMoon = (moonCenter - uv)*float2(2.14,1);
     float radius = length(toMoon);
     float sides = smoothstep(0.12, 0.52, abs(uv.x-0.5));
@@ -42,7 +45,7 @@ float3 cloudBank(float3 sky, float2 uv, float cycle, float band) {
     float edge = min(mix(max(high,wisp),low,band),0.24) + 0.19*billow;
     edge -= 0.35*smoothstep(0.61,1.0,gap)*gaussian((y-0.46)*3.2);
     edge += 0.18*smoothstep(-0.12,0.64,-gap)*gaussian((y-0.45)*3.8);
-    if (edge < -0.70) return sky;
+    if (edge < -0.70) return float4(0);
 
     float3 p = float3(6.0*wind, y*9.4, 15.0*band);
     p.z += 0.2*sin(tau*cycle+band);
@@ -64,7 +67,7 @@ float3 cloudBank(float3 sky, float2 uv, float cycle, float band) {
         scattered += transmission*(1.0-extinction)*(shade + silver*rim);
         transmission *= extinction;
     }
-    return scattered + sky*transmission;
+    return float4(scattered, 1.0-transmission);
 }
 
 float3 radiance(texture2d<float> photo, float2 uv, float cycle) {
@@ -74,6 +77,11 @@ float3 radiance(texture2d<float> photo, float2 uv, float cycle) {
     float3 moon = float3(0.92,0.955,1.0)*pow(light,0.78)*1.08;
     float3 sky = float3(0.018,0.04,0.073) + float3(0.19,0.25,0.31)*exp(-6*max(0.0,radius-0.20));
     sky = mix(sky,moon,1.0-smoothstep(0.204,0.216,radius));
-    float3 cirrus = cloudBank(sky,uv,cycle,0.0);
-    return cloudBank(cirrus,uv,cycle,1.0);
+    return sky;
+}
+
+kernel void clouds(texture2d<float, access::write> output [[texture(1)]],
+                   constant uint2& size [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {
+    float2 uv = (float2(gid) + 0.5) / float2(size);
+    output.write(cloudBank(uv, 0.0, CLOUD_BAND), gid);
 }

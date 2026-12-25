@@ -50,16 +50,6 @@ struct AmbientScenePreview: UIViewRepresentable {
                     animation.duration = sheet.duration
                     animation.repeatCount = .infinity
                     content.add(animation, forKey: "scene")
-                    if sheet.driftDuration > 0 {
-                        let drift = CABasicAnimation(keyPath: "transform.translation")
-                        drift.fromValue = NSValue(cgSize: CGSize(width: -sheet.drift.width, height: -sheet.drift.height))
-                        drift.toValue = NSValue(cgSize: sheet.drift)
-                        drift.duration = sheet.driftDuration
-                        drift.autoreverses = true
-                        drift.repeatCount = .infinity
-                        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                        content.add(drift, forKey: "drift")
-                    }
                 }
                 layers.append((content, sheet.viewport))
                 if scene == .hourglass && index == 0 {
@@ -67,6 +57,43 @@ struct AmbientScenePreview: UIViewRepresentable {
                     let mechanism = sand.makeLayer(start: start)
                     layer.addSublayer(mechanism)
                     layers.append((mechanism, sand.viewport))
+                }
+            }
+            clipsToBounds = true
+            for sprite in scene.sprites(in: scene.layers(for: size)[0].tile, animated: !reduceMotion) {
+                let container = CALayer()
+                let image = CALayer()
+                image.frame = CGRect(origin: .zero, size: sprite.frame.size)
+                image.contents = UIImage(named: sprite.name)?.cgImage
+                image.opacity = sprite.opacity
+                container.addSublayer(image)
+                layer.addSublayer(container)
+                layers.append((container, sprite.frame))
+                guard !reduceMotion else { continue }
+                func animate(_ key: String, from: Any, to: Any, duration: Double, travel: Bool = false) {
+                    let animation = CABasicAnimation(keyPath: key)
+                    animation.fromValue = from
+                    animation.toValue = to
+                    animation.duration = duration
+                    animation.beginTime = start
+                    animation.repeatCount = .infinity
+                    animation.autoreverses = !travel
+                    animation.timingFunction = CAMediaTimingFunction(name: travel ? .linear : .easeInEaseOut)
+                    image.add(animation, forKey: key)
+                }
+                if sprite.offset != .zero {
+                    animate("position", from: image.position,
+                            to: CGPoint(x: image.position.x + sprite.offset.width, y: image.position.y + sprite.offset.height),
+                            duration: sprite.duration, travel: sprite.travels)
+                }
+                if sprite.scale.width != 1 {
+                    animate("transform.scale.x", from: 1, to: sprite.scale.width, duration: sprite.pulse)
+                }
+                if sprite.scale.height != 1 {
+                    animate("transform.scale.y", from: 1, to: sprite.scale.height, duration: sprite.pulse)
+                }
+                if sprite.opacity != sprite.fadeTo {
+                    animate("opacity", from: sprite.opacity, to: sprite.fadeTo, duration: sprite.pulse)
                 }
             }
             setNeedsLayout()

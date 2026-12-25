@@ -100,3 +100,12 @@ float3 radiance(texture2d<float> photo, float2 uv, float cycle) {
     c += exp(-dot(d,d)*370)*float3(0.07,0.046,0.015)*(0.7+0.3*sin(a*2.0));
     return c;
 }
+
+kernel void leaves(texture2d<float> photo [[texture(0)]], texture2d<float, access::write> output [[texture(1)]],
+                   constant uint2& size [[buffer(0)]], uint2 gid [[thread_position_in_grid]]) {
+    float2 uv = (float2(gid) + 0.5) / float2(size);
+    float3 color = radiance(photo, uv, 0);
+    float2 p = (uv - float2(0.493, 0.23)) / float2(0.246, 0.232);
+    float alpha = (1.0 - smoothstep(0.75, 1.0, length(p))) * smoothstep(0.02, 0.17, color.g - color.b);
+    output.write(float4(color * alpha, alpha), gid);
+}

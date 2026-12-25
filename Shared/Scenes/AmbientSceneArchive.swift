@@ -15,7 +15,8 @@ nonisolated extension AmbientScene {
         if self == .hourglass {
             items.append(List.encodeColorFillItem(color: .init(hex: "#140B07"), frame: bounds, identity: 90))
         }
-        for (index, layer) in layers(for: size).enumerated() {
+        let layers = layers(for: size)
+        for (index, layer) in layers.enumerated() {
             guard let source = Bundle.main.url(forResource: layer.filename, withExtension: nil) else {
                 throw ChronoArchiveError.rasterizationFailed("Missing \(layer.filename)")
             }
@@ -26,6 +27,26 @@ nonisolated extension AmbientScene {
                 let sand = HourglassSand(tile: layer.tile, particles: animate && !request.isPlaceholder)
                 items.append(try sand.archiveItem(writer: writer, animated: runs))
             }
+        }
+        if self != .hourglass {
+            let moving = animate && !request.isPlaceholder
+            let sprites = sprites(in: layers[0].tile, animated: moving)
+            var textures: [String: Int] = [:]
+            for (index, sprite) in sprites.enumerated() {
+                let texture: Int
+                if let cached = textures[sprite.name] {
+                    texture = cached
+                } else {
+                    guard let source = Bundle.main.url(forResource: sprite.name, withExtension: "png") else {
+                        throw ChronoArchiveError.rasterizationFailed(sprite.name)
+                    }
+                    texture = writer.addAttachment(try Data(contentsOf: source))
+                    textures[sprite.name] = texture
+                }
+                items.append(spriteItem(sprite, texture: texture, identity: UInt32(300 + index * 4), animate: moving))
+            }
+            let mask = List.encodeColorFillItem(color: .white, frame: bounds, identity: 201)
+            items = [List.encodeMaskItem(maskItems: [mask], childItems: items, frame: bounds, identity: 202)]
         }
         let count = self == .hourglass && !request.isPlaceholder ? max(1, entryCount ?? 6) : 1
         let dates = (0..<count).map { offset in
@@ -64,11 +85,38 @@ nonisolated extension AmbientScene {
         let clipped = List.encodeMaskItem(
             maskItems: [mask], childItems: [content], frame: layer.viewport, identity: identity + 6
         )
-        guard animate && layer.driftDuration > 0 else { return clipped }
+        return clipped
+    }
+
+    private func spriteItem(_ sprite: Sprite, texture: Int, identity: UInt32, animate: Bool) -> Data {
+        let local = CGRect(origin: .zero, size: sprite.frame.size)
+        var item = List.encodeImageItem(
+            pngAttachmentIndex: texture, scale: sprite.pixels.width / local.width, pixelSize: sprite.pixels,
+            frame: local, identity: identity
+        )
+        if animate && sprite.scale != CGSize(width: 1, height: 1) {
+            item = List.encodeScaleAnimationItem(
+                fromScale: CGSize(width: 1, height: 1), toScale: sprite.scale,
+                animation: .infiniteEaseInOut(duration: sprite.pulse),
+                childItems: [item], frame: local, identity: identity + 1
+            )
+        }
+        if animate && sprite.fadeTo != sprite.opacity {
+            item = List.encodeOpacityAnimationItem(
+                fromOpacity: sprite.opacity, toOpacity: sprite.fadeTo,
+                animation: .infiniteEaseInOut(duration: sprite.pulse),
+                childItems: [item], frame: local, identity: identity + 2
+            )
+        } else if sprite.opacity != 1 {
+            item = List.encodeOpacityItem(opacity: sprite.opacity, childItems: [item], frame: local, identity: identity + 2)
+        }
+        guard animate && sprite.offset != .zero else {
+            return List.encodeCompositingGroupItem(childItems: [item], frame: sprite.frame, identity: identity + 3)
+        }
         return List.encodeOffsetAnimationItem(
-            from: CGSize(width: -layer.drift.width, height: -layer.drift.height), to: layer.drift,
-            animation: .infiniteEaseInOut(duration: layer.driftDuration),
-            childItems: [clipped], frame: bounds, identity: identity + 7
+            from: .zero, to: sprite.offset,
+            animation: sprite.travels ? .infiniteLinear(duration: sprite.duration) : .infiniteEaseInOut(duration: sprite.duration),
+            childItems: [item], frame: sprite.frame, identity: identity + 3
         )
     }
 
