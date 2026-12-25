@@ -27,6 +27,24 @@ The last three widgets never expire: **Aperture** counts down to the next Januar
 - **Layer dedupe.** The compiler stores identical image layers once. `LayerSeparator` splits each clock into a constant layer (dial, labels) and per-entry digit layers.
 - **Gallery previews** (`CountdownPreview`) rebuild a single entry every second, since the preview renderer animates against an absolute clock rather than an entry's start.
 
+## Real-Time Clocks
+
+Four clocks that tell the local time, ported from the `appIdeas/watch-faces` SwiftUI experiments. A widget can't run `TimelineView`, so each one is rebuilt for ChronoArchiveKit. Physics Balls (SpriteKit and device motion) was not ported.
+
+| Widget | What it shows |
+| --- | --- |
+| **Classic Clock** | White dial, numerals 1 to 12, black hour and minute hands, orange sweeping second hand |
+| **Circular Rings Clock** | Orange hour, blue minute and green second rings with a digital `H:MM:SS` readout |
+| **Progress Bar Clock** | Three bars for hours, minutes and seconds with values such as `41 / 60` |
+| **Rectangular Path Clock** | Balls riding a rounded rectangle numbered 1 to 12 |
+
+- **Same entry design as the countdowns.** `ClockTimeline` plans a few ten-second opening entries and then one entry per minute, all starting on clock boundaries. Every animation runs from its entry's start and ends exactly when the next entry takes over, so nothing needs to hold a final value or repeat.
+- **Hands and bars** are one linear rotation or offset per entry (`AnalogClockDocument`, `ProgressBarsClockDocument`).
+- **Rings** can't animate how much of an arc is drawn, so each ring is a colored ring behind a track-colored half-ring cover per half, and the covers rotate away (`ClockProgressRing`). A second opposite rotation cancels the right cover at 6 o'clock.
+- **The seconds ball** (`EdgeBallMotion`) is wrapped in one group per leg of the outline. A straight leg slides it and a corner turns it about the corner's center. Each leg uses two animations, one starting when the leg begins and an opposite one starting when it ends, so their sum ramps and then stays flat.
+- **Digital seconds** are `DigitWheel`s that count up, via glyph remapping (`ClockReadout`).
+- **Caveats.** Hours and minutes advance continuously inside an entry, but the minute and hour balls on the rectangular clock step once per entry. Delays are assumed to hold an animation's starting value until they begin. This is unverified on a device.
+
 ## One Configurable Widget
 
 The widget picker shows a single **Animated Widget**, in small and medium. Touch and hold it, tap **Edit Widget**, and choose which animated widget it displays. The list is built from `TestWidget.allCases`, so adding a widget to that enum adds it to the picker.

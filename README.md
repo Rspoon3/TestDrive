@@ -33,6 +33,22 @@ A **flipbook** reveals pre-rendered frames in sequence. A **sprite sheet** store
 | Green Digits | Digit wheels | Strips of seven-segment digits step down once a second. A blurred copy creates the glow. |
 | Aperture Countdown | Digit wheels | Seconds step through fixed slots while timeline entries update the larger units until New Year. |
 | Ticking Dial | Digit wheels + rotation | The seconds wheels tick as a light steps counterclockwise around the 60-mark rim. |
+| Classic Clock | Rotating hands | A white dial with numerals 1 to 12. The hour and minute hands turn slowly, and the orange second hand sweeps once a minute. |
+| Circular Rings Clock | Half-ring covers + digit wheels | Hour, minute and second rings fill clockwise. Two half-ring covers rotate away from each ring, and the digital seconds are digit wheels. |
+| Progress Bar Clock | Sliding fills + digit wheels | Each bar's fill slides inside a clipped track at the pace of its cycle. The seconds value is a digit wheel. |
+| Rectangular Path Clock | Chained turns + digit wheels | Hour and minute balls sit on a numbered rounded rectangle. The seconds ball laps it once a minute through a chain of straight and corner animations. |
+
+### How the real-time clocks work
+
+Classic Clock, Circular Rings Clock, Progress Bar Clock and Rectangular Path Clock show the local time. They are ported from the SwiftUI experiments on `appIdeas/watch-faces`. A widget can't run `TimelineView`, so each one is rebuilt as an archive. Physics Balls (SpriteKit and device motion) was not ported.
+
+- **Entries re-sync the clock, they aren't frames.** `ClockTimeline` plans a few short entries at ten-second boundaries to reach the first minute, then one entry per minute (30 minute entries, so about 31 minutes before WidgetKit reloads). Each entry rebuilds the face from the true time. Its animations start when the entry starts and end when the next entry takes over, so nothing needs to repeat or hold a final value.
+- **Hands and bars:** each hand (`AnalogClockDocument`) is one linear rotation, and each bar fill (`ProgressBarsClockDocument`) is one linear slide inside a clipped track. Both run for the whole entry at the exact pace of their cycle.
+- **Rings:** an archive can't animate how much of an arc is drawn. `ClockProgressRing` draws a full colored ring in each half of the dial, then covers it with a half-ring in the track color. The cover rotates away as time passes and reveals the ring clockwise from 12 o'clock.
+- **The seconds ball:** `EdgeBallMotion` wraps the ball in one group per leg of the rounded rectangle. A straight leg slides it along the edge, and a corner rotates it about the corner's center. Each leg uses two animations, one that starts when the leg begins and an opposite one that starts when it ends. Their sum ramps and then stays flat, so no animation has to hold a final value. The one thing they do rely on is that a delayed animation holds its starting value until the delay ends.
+- **Digital seconds:** each seconds digit is a `DigitWheel` that counts up, with its glyphs remapped (`ClockReadout`).
+- **Stepped parts:** digits step once a second by design. The hour and minute balls on the rectangular clock move once per entry rather than continuously.
+- **Device status.** Classic Clock is confirmed working on a device. The other three clocks have not been checked yet. The previews in the app gallery only show a still frame, redrawn each second.
 
 ### Where Metal fits
 

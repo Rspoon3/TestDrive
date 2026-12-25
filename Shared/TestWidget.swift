@@ -27,6 +27,10 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
     case greenDigits
     case aperture
     case tickingDial
+    case analogClock
+    case ringsClock
+    case barsClock
+    case edgeBallsClock
 
     // MARK: - Details
 
@@ -41,7 +45,7 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
         /// Short list of the archive-level effects this widget exercises.
         let effects: [String]
 
-        /// Whether this widget counts down to a deadline.
+        /// Whether this widget counts down to a deadline or tells the time. Both are rebuilt for the current moment.
         let isCountdown: Bool
 
         /// Seconds between timeline reloads requested from WidgetKit.
@@ -303,6 +307,42 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
                 isCountdown: true,
                 reloadInterval: TimeInterval(Self.timelineLength * 60),
                 renderer: .document(TickingDialDocument.make(deepLink:now:entryCount:))
+            )
+        case .analogClock:
+            Details(
+                displayName: "Classic Clock",
+                summary: "A white dial with numerals 1 to 12, two black hands and a sweeping second hand.",
+                effects: ["Rotating hands", "Sweeping second hand", "Real time"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(AnalogClockDocument.make(deepLink:now:entryCount:))
+            )
+        case .ringsClock:
+            Details(
+                displayName: "Circular Rings Clock",
+                summary: "Concentric rings for hours, minutes and seconds fill like Apple Watch activity rings.",
+                effects: ["Half-ring covers", "Live digit wheels", "Real time"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(CircularRingsClockDocument.make(deepLink:now:entryCount:))
+            )
+        case .barsClock:
+            Details(
+                displayName: "Progress Bar Clock",
+                summary: "Horizontal bars show how far through the hour cycle, the hour and the minute you are.",
+                effects: ["Sliding fills", "Live digit wheels", "Real time"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(ProgressBarsClockDocument.make(deepLink:now:entryCount:))
+            )
+        case .edgeBallsClock:
+            Details(
+                displayName: "Rectangular Path Clock",
+                summary: "Hour, minute and second balls ride a rounded rectangle numbered 1 to 12.",
+                effects: ["Path-following ball", "Chained corner turns", "Live digit wheels"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(EdgeBallsClockDocument.make(deepLink:now:entryCount:))
             )
         }
     }
