@@ -66,6 +66,12 @@ struct WidgetGalleryView: View {
     @ViewBuilder
     private func Preview(_ widget: TestWidget) -> some View {
         switch widget.renderer {
+        case .scene(let scene):
+            let size = viewModel.family.defaultPointSize
+            AmbientScenePreview(scene: scene, size: size)
+                .aspectRatio(size.width / size.height, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: 22))
+                .accessibilityLabel(widget.summary)
         case .splitFlap(let metal):
             SplitFlapPreview(family: viewModel.family, metal: metal)
         case .document(let make) where widget.isCountdown:

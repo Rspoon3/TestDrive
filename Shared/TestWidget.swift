@@ -8,6 +8,10 @@ import Foundation
 /// so `TestWidget.orbit.displayName` reads like a stored property.
 @dynamicMemberLookup
 nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
+    case japaneseGarden
+    case fireplace
+    case livingWeather
+    case lavaLamp
     case splitFlap
     case splitFlapMetal
     case orbit
@@ -43,6 +47,7 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
     enum Renderer {
         case document((_ deepLink: String, _ now: Date, _ entryCount: Int) -> ChronoDocument)
         case splitFlap(metal: Bool)
+        case scene(AmbientScene)
     }
 
     // MARK: - Identity
@@ -69,6 +74,9 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
         request: ChronoArchiveCompiler.CompileRequest, entryCount: Int? = nil, animate: Bool = true
     ) throws -> (data: Data, hotspots: Int) {
         switch details.renderer {
+        case .scene(let scene):
+            guard let url = URL(string: deepLink) else { throw URLError(.badURL) }
+            return (try scene.compile(request: request, url: url, animate: animate), 0)
         case .document(let makeDocument):
             // Countdown animations step on whole seconds, so the timeline must start on one.
             var request = request
@@ -122,6 +130,42 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
 
     private var details: Details {
         switch self {
+        case .japaneseGarden:
+            Details(
+                displayName: "Miniature Japanese Garden",
+                summary: "A light breeze stirs the bonsai and ripples the pond.",
+                effects: ["Swaying foliage", "Water reflections"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.garden)
+            )
+        case .fireplace:
+            Details(
+                displayName: "Ambient Fireplace",
+                summary: "Flames curl around charred logs in a glowing brick hearth.",
+                effects: ["Metal flames", "Glowing embers", "Flickering light"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.hearth)
+            )
+        case .livingWeather:
+            Details(
+                displayName: "Living Weather",
+                summary: "Rain gives way to drifting snow over a moonlit lake.",
+                effects: ["Moving clouds", "Rain and snow", "Particle depth"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .document({ deepLink, _, _ in LivingWeatherDocument.make(deepLink: deepLink) })
+            )
+        case .lavaLamp:
+            Details(
+                displayName: "Lava Lamp",
+                summary: "Glowing wax rises, merges and sinks in a retro glass lamp.",
+                effects: ["Floating wax", "Liquid fusion", "Colored glass"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .document({ deepLink, _, _ in LavaLampDocument.make(deepLink: deepLink) })
+            )
         case .splitFlap, .splitFlapMetal:
             Details(
                 displayName: self == .splitFlap ? "Midnight Flaps" : "Midnight Flaps · Metal",

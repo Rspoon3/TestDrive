@@ -26,6 +26,10 @@ struct TestDriveWidgetBundle: WidgetBundle {
     // MARK: - Body
 
     var body: some Widget {
+        JapaneseGardenWidget()
+        FireplaceWidget()
+        LivingWeatherWidget()
+        LavaLampWidget()
         SplitFlapWidget()
         MetalSplitFlapWidget()
         OrbitWidget()
