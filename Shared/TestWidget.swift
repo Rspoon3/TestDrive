@@ -3,15 +3,20 @@ import Foundation
 
 /// The animated test widgets this app ships.
 ///
-/// Each case maps to one `Widget` kind in the widget extension and one `ChronoDocument`.
+/// Each case maps to one `Widget` kind in the widget extension and one archive renderer.
 /// Per-case values live in ``Details`` and are forwarded through dynamic member lookup,
 /// so `TestWidget.orbit.displayName` reads like a stored property.
 @dynamicMemberLookup
 nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
+    case splitFlap
+    case splitFlapMetal
     case orbit
     case pulse
     case liquid
     case glass
+    case greenDigits
+    case aperture
+    case tickingDial
 
     // MARK: - Details
 
@@ -26,8 +31,18 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
         /// Short list of the archive-level effects this widget exercises.
         let effects: [String]
 
-        /// Builds the document for this widget, given the URL it should open when tapped.
-        let makeDocument: (_ deepLink: String) -> ChronoDocument
+        /// Whether this widget counts down to a deadline.
+        let isCountdown: Bool
+
+        /// Seconds between timeline reloads requested from WidgetKit.
+        let reloadInterval: TimeInterval
+
+        let renderer: Renderer
+    }
+
+    enum Renderer {
+        case document((_ deepLink: String, _ now: Date, _ entryCount: Int) -> ChronoDocument)
+        case splitFlap(metal: Bool)
     }
 
     // MARK: - Identity
@@ -40,8 +55,36 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
     /// The URL opened when the widget is tapped; routed back to this widget in the gallery.
     var deepLink: String { "\(Self.urlScheme)://widget/\(rawValue)" }
 
-    /// The compiled-ready document for this widget.
-    var document: ChronoDocument { details.makeDocument(deepLink) }
+    /// How many one-minute re-sync entries a document-based countdown carries before WidgetKit must reload it.
+    ///
+    /// Their seconds tick through archive animations (see ``DigitWheel``), so entries aren't frames: each one
+    /// rebuilds the clock from the true time and the animations carry it until the next entry takes over.
+    static let timelineLength = 30
+
+    /// One entry per second for 15 minutes, sharing the same textures across the timeline.
+    static let flapTimelineLength = 900
+
+    /// The gallery measures the same compilation path the extension uses.
+    func compile(
+        request: ChronoArchiveCompiler.CompileRequest, entryCount: Int? = nil, animate: Bool = true
+    ) throws -> (data: Data, hotspots: Int) {
+        switch details.renderer {
+        case .document(let makeDocument):
+            // Countdown animations step on whole seconds, so the timeline must start on one.
+            var request = request
+            request.baseDate = CountdownTimeline.alignedBase(request.baseDate)
+            let document = makeDocument(deepLink, request.baseDate, entryCount ?? Self.timelineLength)
+            let report = try ChronoArchiveCompiler.compile(document: document, request: request)
+            return (report.archiveData, report.interactiveHotspotCount)
+        case .splitFlap(let metal):
+            guard let url = URL(string: deepLink) else { throw URLError(.badURL) }
+            let data = try SplitFlapArchive().compile(
+                request: request, url: url, entryCount: entryCount ?? Self.flapTimelineLength,
+                metal: metal, animate: animate
+            )
+            return (data, 0)
+        }
+    }
 
     // MARK: - Dynamic Member Lookup
 
@@ -79,33 +122,79 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
 
     private var details: Details {
         switch self {
+        case .splitFlap, .splitFlapMetal:
+            Details(
+                displayName: self == .splitFlap ? "Midnight Flaps" : "Midnight Flaps · Metal",
+                summary: "A split-flap board counts down to local midnight.",
+                effects: self == .splitFlap
+                    ? ["Hinged tiles", "ChronoArchiveKit"]
+                    : ["Metal lighting", "Baked highlights on Home Screen"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.flapTimelineLength),
+                renderer: .splitFlap(metal: self == .splitFlapMetal)
+            )
         case .orbit:
             Details(
                 displayName: "Orbit",
                 summary: "A pulsing sun with planets circling it at three speeds.",
                 effects: ["Rotation loops", "Counter-rotation", "Breathing halo", "Twinkling stars"],
-                makeDocument: OrbitDocument.make(deepLink:)
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .document({ deepLink, _, _ in OrbitDocument.make(deepLink: deepLink) })
             )
         case .pulse:
             Details(
                 displayName: "Radar Pulse",
                 summary: "Staggered rings expand and fade while a sweep line rotates.",
                 effects: ["Scale + opacity", "Staggered delays", "Rotation sweep", "Blinking badge"],
-                makeDocument: PulseDocument.make(deepLink:)
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .document({ deepLink, _, _ in PulseDocument.make(deepLink: deepLink) })
             )
         case .liquid:
             Details(
                 displayName: "Liquid Blobs",
                 summary: "Blurred circles are thresholded into droplets that merge and split.",
                 effects: ["Compositing group", "Blur", "Alpha threshold", "Offset + scale"],
-                makeDocument: LiquidDocument.make(deepLink:)
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .document({ deepLink, _, _ in LiquidDocument.make(deepLink: deepLink) })
             )
         case .glass:
             Details(
                 displayName: "Glass Float",
                 summary: "Frosted glass refracts drifting orbs next to a tilting 3D card.",
                 effects: ["Backdrop glass", "Offset drift", "3D rotation", "Z-ordering"],
-                makeDocument: GlassDocument.make(deepLink:)
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .document({ deepLink, _, _ in GlassDocument.make(deepLink: deepLink) })
+            )
+        case .greenDigits:
+            Details(
+                displayName: "Green Digits",
+                summary: "Glowing seven-segment hours, minutes and seconds in a 72-hour ranking window.",
+                effects: ["Seven-segment digits", "Live digit wheels", "Glowing segments"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(GreenDigitsDocument.make(deepLink:now:entryCount:))
+            )
+        case .aperture:
+            Details(
+                displayName: "Aperture Countdown",
+                summary: "Days, hours, minutes and seconds to New Year over an emerald metallic aperture.",
+                effects: ["Days / hours / minutes / seconds", "Live digit wheels", "Fixed digit slots"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(ApertureDocument.make(deepLink:now:entryCount:))
+            )
+        case .tickingDial:
+            Details(
+                displayName: "Ticking Dial",
+                summary: "The original clock: green digits inside a rim whose current second lights up.",
+                effects: ["Seven-segment digits", "Live digit wheels", "Rotating second mark"],
+                isCountdown: true,
+                reloadInterval: TimeInterval(Self.timelineLength * 60),
+                renderer: .document(TickingDialDocument.make(deepLink:now:entryCount:))
             )
         }
     }

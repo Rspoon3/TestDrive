@@ -20,14 +20,19 @@ nonisolated struct TestWidgetArchiveReport: Equatable, Sendable {
 
     // MARK: - Initializer
 
-    /// Compiles a widget's document and summarizes the result.
-    /// - Parameter widget: The widget to compile.
+    /// Compiles a widget and summarizes the result.
+    /// - Parameters:
+    ///   - widget: The widget to compile.
+    ///   - entryCount: One-second entries for countdown widgets. Defaults to the full timeline the widget ships with.
     /// - Throws: Any error thrown by `ChronoArchiveCompiler`.
-    init(widget: TestWidget) throws {
-        let report = try ChronoArchiveCompiler.compile(document: widget.document)
-        byteCount = report.archiveData.count
-        stateCount = report.stateCount
-        hotspotCount = report.interactiveHotspotCount
-        isValidArchive = ChronoArchiveReader.isValidArchive(report.archiveData)
+    init(widget: TestWidget, entryCount: Int? = nil, family: ChronoWidgetFamily = .systemMedium) throws {
+        let request = ChronoArchiveCompiler.CompileRequest(
+            targetSize: family.defaultPointSize, family: family, widgetKind: widget.kind
+        )
+        let archive = try widget.compile(request: request, entryCount: entryCount)
+        byteCount = archive.data.count
+        stateCount = try ChronoArchiveReader(data: archive.data).decodeMetadata().stateAttachments.count
+        hotspotCount = archive.hotspots
+        isValidArchive = ChronoArchiveReader.isValidArchive(archive.data)
     }
 }

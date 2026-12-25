@@ -19,7 +19,8 @@ extension TestAnimatedWidget {
             kind: Self.testWidget.kind,
             displayName: LocalizedStringKey(Self.testWidget.displayName),
             description: LocalizedStringKey(Self.testWidget.summary),
-            families: [.systemSmall, .systemMedium]
+            families: [.systemSmall, .systemMedium],
+            reloadInterval: Self.testWidget.reloadInterval
         )
     }
 }

@@ -15,20 +15,22 @@ final class WidgetGalleryViewModel {
     /// Every widget shown in the gallery, in display order.
     let widgets = TestWidget.allCases
 
+    private enum CompileOutcome: Sendable {
+        case report(TestWidgetArchiveReport)
+        case failure(String)
+    }
+
     private var documents: [TestWidget: ChronoDocument] = [:]
     private var reports: [TestWidget: TestWidgetArchiveReport] = [:]
     private var failures: [TestWidget: String] = [:]
 
     // MARK: - Initializer
 
-    /// Builds each widget's document once and compiles it to verify the archive.
+    /// Only non-countdowns reuse a single document throughout the preview.
     init() {
-        for widget in widgets {
-            documents[widget] = widget.document
-            do {
-                reports[widget] = try TestWidgetArchiveReport(widget: widget)
-            } catch {
-                failures[widget] = error.localizedDescription
+        for widget in widgets where !widget.isCountdown {
+            if case .document(let make) = widget.renderer {
+                documents[widget] = make(widget.deepLink, .now, 1)
             }
         }
     }
@@ -37,8 +39,28 @@ final class WidgetGalleryViewModel {
 
     /// The cached document for a widget.
     /// - Parameter widget: The widget to look up.
-    func document(for widget: TestWidget) -> ChronoDocument {
-        documents[widget] ?? widget.document
+    func document(for widget: TestWidget) -> ChronoDocument? {
+        documents[widget]
+    }
+
+    /// Compiles every widget's full archive off the main thread, one at a time, and records the result.
+    ///
+    /// A countdown carries a pre-rendered entry per second, so compiling takes over a second each.
+    func compileReports() async {
+        for widget in widgets where reports[widget] == nil && failures[widget] == nil {
+            let outcome = await Task.detached(priority: .utility) { () -> CompileOutcome in
+                do {
+                    return .report(try TestWidgetArchiveReport(widget: widget))
+                } catch {
+                    return .failure(error.localizedDescription)
+                }
+            }.value
+
+            switch outcome {
+            case .report(let report): reports[widget] = report
+            case .failure(let message): failures[widget] = message
+            }
+        }
     }
 
     /// A one-line, human-readable result of compiling a widget's archive.
@@ -48,7 +70,7 @@ final class WidgetGalleryViewModel {
             return "Compile failed: \(failure)"
         }
         guard let report = reports[widget] else {
-            return "Not compiled"
+            return "Compiling…"
         }
         let size = Int64(report.byteCount).formatted(.byteCount(style: .file))
         let validity = report.isValidArchive ? "valid" : "INVALID"

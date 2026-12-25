@@ -2,7 +2,7 @@
 
 ## Animated Test Widgets
 
-Four Home Screen widgets (small + medium) that animate continuously at 60/120fps with zero timeline reloads, built with [ChronoArchiveKit](https://github.com/OpenSwiftUIProject/ChronoArchiveKit) `0.0.1`. Widgets are authored with the `@ChronoNodeBuilder` Swift DSL and compiled into `.chrono-timeline` archives, bypassing SwiftUI's `ViewGraph`.
+Seven Home Screen widgets (small + medium) that animate continuously at 60/120fps with zero timeline reloads, built with [ChronoArchiveKit](https://github.com/OpenSwiftUIProject/ChronoArchiveKit) `0.0.1`. Widgets are authored with the `@ChronoNodeBuilder` Swift DSL and compiled into `.chrono-timeline` archives, bypassing SwiftUI's `ViewGraph`.
 
 | Widget | What it exercises |
 | :--- | :--- |
@@ -10,6 +10,22 @@ Four Home Screen widgets (small + medium) that animate continuously at 60/120fps
 | **Radar Pulse** | Scale + opacity with staggered delays, rotating sweep, blinking badge |
 | **Liquid Blobs** | `compositingGroup` + blur + alpha threshold metaball fusion |
 | **Glass Float** | Live `CABackdropLayer` glass over drifting orbs, `rotation3D` tilting card |
+| **Green Digits** | Glowing seven-segment `HH:MM:SS` countdown ported from PhotoRanker's clock |
+| **Aperture Countdown** | `DAYS / HOURS / MINUTES / SECONDS` readout over PhotoRanker's emerald aperture |
+| **Ticking Dial** | PhotoRanker's original clock: green digits, "RANKING ENDS IN" header, 60-mark rim whose current second lights up |
+
+## Countdown Widgets
+
+The last three widgets never expire: **Aperture** counts down to the next January 1st, and the two `HH:MM:SS` clocks count down to midnight 48–72 hours away (PhotoRanker's longest ranking window is 72 hours, and their digits only show two hour digits). They are the clock designs from PhotoRanker's collaborative ranking, minus the video-style intro and audio.
+
+**They tick through archive animations, not timeline reloads.** Each seconds digit is a *digit wheel* (`DigitWheel`): a clipped strip of glyphs moved by two linear offset animations, one drifting the strip up a slot per step over the whole cycle and one snapping it back a slot per step. The two sum to an exact staircase (`-h·(floor(t/step)+1)`), so the digit holds for a full step and then jumps, with no easing and no phase tricks. CoreAnimation in the host runs this continuously at 60/120fps. The Ticking Dial's lit mark uses the same trick on a rotation (`-6°/s` drift plus a `+6°` snap-back).
+
+- **Entries re-sync; they aren't frames.** Hours, minutes and days are static inside an entry, so entries start where those can't change before the next one (`CountdownTimeline`): a few short entries at ten-second boundaries bridge from an arbitrary start to the first minute boundary, then one entry per minute (`TestWidget.timelineLength` = 30, so about 31 minutes before WidgetKit must reload). A finished countdown ends on a frozen entry at `00`.
+- **Whole-second alignment.** Wheels step on exact second boundaries, so `TestWidget.compile` rounds the request's base date down to a whole second.
+- **Cost.** Measured in release builds, a 30-minute timeline is 0.7–1.5 MB and compiles in about 1.2–1.4 s. The old one-entry-per-second design lasted 60 seconds for about the same cost.
+- **Caveats.** Animations start when the host presents an entry, not at its date, so the clock can run up to about a second behind and re-syncs every minute. If the host rebuilds a layer tree mid-entry the animations restart from the entry's start values, which is at most a minute stale. Glows are static (`RadialGlow` stacks translucent circles) except Green Digits', which is a blurred live copy of the digits.
+- **Layer dedupe.** The compiler stores identical image layers once. `LayerSeparator` splits each clock into a constant layer (dial, labels) and per-entry digit layers.
+- **Gallery previews** (`CountdownPreview`) rebuild a single entry every second, since the preview renderer animates against an absolute clock rather than an entry's start.
 
 ## Widget Gallery
 
@@ -17,7 +33,7 @@ The app's root screen. Shows an animated in-app preview of every test widget (sm
 
 ## Architecture Notes
 
-- **`Shared/`** is compiled into both the app and the widget extension: `TestWidget` (the enum of widgets) and one document builder per widget.
+- **`Shared/`** is compiled into both the app and the widget extension: `TestWidget` (the enum of widgets), one document builder per widget, and `Documents/Countdown/` (countdown math, timeline planner, digit wheels, seven-segment digits, layer separator).
 - **`TestDriveWidgets/`** is the widget extension. Each widget is a zero-layout shell (`makeChronoShellWidgetConfiguration`); `ChronoArchiveExtensionRuntime` swaps in the compiled archive per widget kind.
 - **Not App Store safe.** `ChronoArchiveExtension` hooks WidgetKit's internal extension XPC session at runtime. It is intended for local development and prototyping only.
 - No App Group is used. Widgets are defined in code, and tapping one just deep-links into the app. Add an App Group if you want taps to mutate widget state (see the package's `Example/`).

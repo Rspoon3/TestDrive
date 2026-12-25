@@ -52,22 +52,42 @@ struct WidgetGalleryView: View {
             .onOpenURL { url in
                 viewModel.handle(url: url)
             }
+            .task {
+                await viewModel.compileReports()
+            }
         }
     }
 
     // MARK: - Private Views
 
+    /// The real countdown widgets tick through archive animations, but the in-app preview renderer animates against
+    /// an absolute clock, so it rebuilds a single entry every second instead. Other widgets animate on their own,
+    /// so their document is reused.
+    @ViewBuilder
+    private func Preview(_ widget: TestWidget) -> some View {
+        switch widget.renderer {
+        case .splitFlap(let metal):
+            SplitFlapPreview(family: viewModel.family, metal: metal)
+        case .document(let make) where widget.isCountdown:
+            CountdownPreview(family: viewModel.family) { now in
+                make(widget.deepLink, now, 1)
+            }
+        case .document(let make):
+            ChronoPreviewView(
+                document: viewModel.document(for: widget) ?? make(widget.deepLink, .now, 1),
+                family: viewModel.family,
+                colorSchemeOverride: .dark
+            )
+        }
+    }
+
     private func WidgetCard(_ widget: TestWidget) -> some View {
         let isHighlighted = viewModel.highlightedWidget == widget
 
         return VStack(alignment: .leading, spacing: 12) {
-            ChronoPreviewView(
-                document: viewModel.document(for: widget),
-                family: viewModel.family,
-                colorSchemeOverride: .dark
-            )
-            .frame(maxWidth: viewModel.family == .systemSmall ? 158 : 338)
-            .frame(maxWidth: .infinity)
+            Preview(widget)
+                .frame(maxWidth: viewModel.family == .systemSmall ? 158 : 338)
+                .frame(maxWidth: .infinity)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(widget.displayName)

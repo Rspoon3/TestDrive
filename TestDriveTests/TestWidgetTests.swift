@@ -8,11 +8,41 @@ struct TestWidgetTests {
 
     @Test(arguments: TestWidget.allCases)
     func documentCompilesToValidArchive(widget: TestWidget) throws {
-        let report = try TestWidgetArchiveReport(widget: widget)
+        let report = try TestWidgetArchiveReport(widget: widget, entryCount: 2)
 
         #expect(report.isValidArchive)
         #expect(report.byteCount > 0)
         #expect(report.stateCount > 0)
+    }
+
+    @Test(arguments: TestWidget.allCases.filter(\.isCountdown))
+    func countdownCarriesOneStatePerEntry(widget: TestWidget) throws {
+        let report = try TestWidgetArchiveReport(widget: widget, entryCount: 5)
+
+        // A few opening entries align the clock to a minute boundary, then one entry per minute.
+        #expect(report.stateCount >= 5)
+    }
+
+    @Test("A full countdown timeline stays small enough for a widget extension's memory",
+          arguments: TestWidget.allCases.filter(\.isCountdown))
+    func fullCountdownTimelineStaysSmall(widget: TestWidget) throws {
+        let report = try TestWidgetArchiveReport(widget: widget)
+
+        #expect(report.isValidArchive)
+        #expect(report.byteCount < 6_000_000)
+    }
+
+    @Test
+    func countdownReloadIntervalMatchesTimelineLength() {
+        for widget in TestWidget.allCases {
+            if case .splitFlap = widget.renderer {
+                #expect(widget.reloadInterval == TimeInterval(TestWidget.flapTimelineLength))
+            } else if widget.isCountdown {
+                #expect(widget.reloadInterval == TimeInterval(TestWidget.timelineLength * 60))
+            } else {
+                #expect(widget.reloadInterval == 900)
+            }
+        }
     }
 
     // MARK: - Identity
@@ -87,8 +117,19 @@ struct TestWidgetTests {
     }
 
     @Test @MainActor
-    func viewModelReportsValidArchiveForEveryWidget() {
+    func viewModelShowsCompilingUntilReportsAreReady() {
         let viewModel = WidgetGalleryViewModel()
+
+        for widget in viewModel.widgets {
+            #expect(viewModel.archiveSummary(for: widget) == "Compiling…")
+        }
+    }
+
+    @Test(.timeLimit(.minutes(3))) @MainActor
+    func viewModelReportsValidArchiveForEveryWidget() async {
+        let viewModel = WidgetGalleryViewModel()
+
+        await viewModel.compileReports()
 
         for widget in viewModel.widgets {
             #expect(viewModel.archiveSummary(for: widget).hasSuffix("valid"))

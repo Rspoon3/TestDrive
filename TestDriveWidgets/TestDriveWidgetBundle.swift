@@ -1,27 +1,39 @@
 import ChronoArchiveExtension
 import SwiftUI
+import UIKit
 import WidgetKit
 
 /// Entry point of the widget extension. Registers every animated test widget and installs
-/// the provider that maps each requesting widget kind to its ``ChronoDocument``.
+/// the provider that compiles each kind for the requesting host.
 @main
 struct TestDriveWidgetBundle: WidgetBundle {
 
     // MARK: - Initializer
 
     init() {
-        ChronoArchiveExtensionRuntime.installDocumentProvider { context in
-            // Returning `nil` leaves the shell widget untouched for unknown kinds.
-            TestWidget(kind: context.widgetKind)?.document
+        let reduceMotion = UIAccessibility.isReduceMotionEnabled
+        ChronoArchiveExtensionRuntime.installRawArchiveProvider { context in
+            guard let widget = TestWidget(kind: context.widgetKind) else { return nil }
+            let request = ChronoArchiveCompiler.CompileRequest.matching(
+                template: context.template, isPlaceholder: context.isPlaceholder
+            )
+            return try widget.compile(
+                request: request, animate: !context.isPreview && !reduceMotion
+            ).data
         }
     }
 
     // MARK: - Body
 
     var body: some Widget {
+        SplitFlapWidget()
+        MetalSplitFlapWidget()
         OrbitWidget()
         PulseWidget()
         LiquidWidget()
         GlassWidget()
+        GreenDigitsWidget()
+        ApertureWidget()
+        TickingDialWidget()
     }
 }
