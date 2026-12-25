@@ -22,7 +22,7 @@ nonisolated extension HourglassSand {
                     frame: frame, identity: id
                 )
             case let .grain(color, frame):
-                return List.encodeColorFillItem(color: color, frame: frame, identity: id)
+                return List.encodeSceneFill(color: color, frame: frame, identity: id)
             case let .clip(mask, children):
                 return try List.encodeMaskItem(
                     maskItems: [encode(mask)], childItems: children.map(encode), frame: bounds, identity: id

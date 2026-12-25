@@ -13,16 +13,18 @@ nonisolated extension AmbientScene {
         let bounds = CGRect(origin: .zero, size: size)
         var items: [Data] = []
         if self == .hourglass {
-            items.append(List.encodeColorFillItem(color: .init(hex: "#140B07"), frame: bounds, identity: 90))
+            items.append(List.encodeSceneFill(color: .init(hex: "#140B07"), frame: bounds, identity: 90))
         }
         let layers = layers(for: size)
+        var nextLayerID: UInt32 = 1000
         for (index, layer) in layers.enumerated() {
             guard let source = Bundle.main.url(forResource: layer.filename, withExtension: nil) else {
                 throw ChronoArchiveError.rasterizationFailed("Missing \(layer.filename)")
             }
             let texture = writer.addAttachment(try Data(contentsOf: source, options: .mappedIfSafe))
             let runs = !request.isPlaceholder && (animate || self == .hourglass)
-            items.append(layerItem(layer, texture: texture, identity: UInt32(100 + index * 10), animate: runs))
+            items.append(contentsOf: layerItems(layer, texture: texture, identity: nextLayerID, animate: runs))
+            nextLayerID += UInt32(4 * layer.rows * layer.columns + 3)
             if self == .hourglass && index == 0 {
                 let sand = HourglassSand(tile: layer.tile, particles: animate && !request.isPlaceholder)
                 items.append(try sand.archiveItem(writer: writer, animated: runs))
@@ -45,8 +47,6 @@ nonisolated extension AmbientScene {
                 }
                 items.append(spriteItem(sprite, texture: texture, identity: UInt32(300 + index * 4), animate: moving))
             }
-            let mask = List.encodeColorFillItem(color: .white, frame: bounds, identity: 201)
-            items = [List.encodeMaskItem(maskItems: [mask], childItems: items, frame: bounds, identity: 202)]
         }
         let count = self == .hourglass && !request.isPlaceholder ? max(1, entryCount ?? 6) : 1
         let dates = (0..<count).map { offset in
@@ -58,34 +58,52 @@ nonisolated extension AmbientScene {
         )
     }
 
-    private func layerItem(_ layer: Layer, texture: Int, identity: UInt32, animate: Bool) -> Data {
+    private func layerItems(_ layer: Layer, texture: Int, identity: UInt32, animate: Bool) -> [Data] {
         let bounds = CGRect(origin: .zero, size: layer.viewport.size)
-        let sheet = CGRect(
-            origin: layer.tile.origin,
-            size: CGSize(width: layer.tile.width * CGFloat(layer.columns), height: layer.tile.height * CGFloat(layer.rows))
-        )
-        var content = List.encodeImageItem(
-            pngAttachmentIndex: texture, scale: layer.pixels.width / layer.tile.width,
-            pixelSize: CGSize(width: layer.pixels.width * CGFloat(layer.columns), height: layer.pixels.height * CGFloat(layer.rows)),
-            frame: sheet, identity: identity
-        )
-        if animate && layer.rows > 1 {
-            if layer.columns > 1 {
-                content = stepping(
-                    content, in: bounds, by: CGSize(width: layer.tile.width, height: 0),
-                    count: layer.columns, cycle: layer.duration / Double(layer.rows), identity: identity + 1
-                )
-            }
-            content = stepping(
-                content, in: bounds, by: CGSize(width: 0, height: layer.tile.height),
-                count: layer.rows, cycle: layer.duration, identity: identity + 3
+        let count = layer.rows * layer.columns
+        let size = CGSize(width: layer.tile.width * CGFloat(layer.columns), height: layer.tile.height * CGFloat(layer.rows))
+        let pixels = CGSize(width: layer.pixels.width * CGFloat(layer.columns), height: layer.pixels.height * CGFloat(layer.rows))
+        func image(_ index: Int) -> Data {
+            let origin = CGPoint(x: layer.tile.minX - CGFloat(index % layer.columns) * layer.tile.width,
+                                 y: layer.tile.minY - CGFloat(index / layer.columns) * layer.tile.height)
+            return List.encodeImageItem(
+                pngAttachmentIndex: texture, scale: layer.pixels.width / layer.tile.width,
+                pixelSize: pixels, frame: CGRect(origin: origin, size: size), identity: identity + UInt32(index * 4)
             )
         }
-        let mask = List.encodeColorFillItem(color: .white, frame: bounds, identity: identity + 5)
+        guard count > 1 else { return [image(0)] }
+        // Independent short and long translations drift out of phase on the host.
+        // Keep every cell fixed and move its reveal window on the same clock.
+        // Neighboring windows meet edge to edge. The dial switches within one tick of a 120 Hz display.
+        let pitch = bounds.height * (self == .hourglass ? 128 : 8)
+        let frames = (0..<(animate ? count : 1)).map { index in
+            // The opaque fireplace fills the widget. Leave its first frame underneath
+            // the rest so a late mask at the loop boundary cannot expose the background.
+            if !animate || (self == .hearth && index == 0) { return image(index) }
+            let id = identity + UInt32(index * 4)
+            // Hold the final frame until the first window restarts, avoiding a blank seam.
+            let extra = index == count - 1 ? bounds.height : 0
+            let start = bounds.height - pitch * CGFloat(index + 1) - extra
+            let rect = CGRect(x: 0, y: 0, width: bounds.width, height: pitch + extra)
+            let white = List.encodeSceneFill(color: .white, frame: rect, identity: id + 1)
+            let window = List.encodeOffsetAnimationItem(
+                from: CGSize(width: 0, height: start), to: CGSize(width: 0, height: start + pitch * CGFloat(count)),
+                animation: .infiniteLinear(duration: layer.duration), childItems: [white], frame: rect, identity: id + 2
+            )
+            return List.encodeMaskItem(maskItems: [window], childItems: [image(index)], frame: bounds, identity: id + 3)
+        }
+        if self == .hearth { return frames }
+        let clipID = identity + UInt32(4 * count)
+        let mask = List.encodeSceneFill(color: .white, frame: bounds, identity: clipID)
         let clipped = List.encodeMaskItem(
-            maskItems: [mask], childItems: [content], frame: layer.viewport, identity: identity + 6
+            maskItems: [mask], childItems: frames, frame: layer.viewport, identity: clipID + 1
         )
-        return clipped
+        guard animate && layer.driftDuration > 0 else { return [clipped] }
+        return [List.encodeOffsetAnimationItem(
+            from: CGSize(width: -layer.drift.width, height: -layer.drift.height), to: layer.drift,
+            animation: .infiniteEaseInOut(duration: layer.driftDuration),
+            childItems: [clipped], frame: bounds, identity: clipID + 2
+        )]
     }
 
     private func spriteItem(_ sprite: Sprite, texture: Int, identity: UInt32, animate: Bool) -> Data {
@@ -117,21 +135,6 @@ nonisolated extension AmbientScene {
             from: .zero, to: sprite.offset,
             animation: sprite.travels ? .infiniteLinear(duration: sprite.duration) : .infiniteEaseInOut(duration: sprite.duration),
             childItems: [item], frame: sprite.frame, identity: identity + 3
-        )
-    }
-
-    /// The short offset cancels the long slide between frames. Each restart advances exactly one cell.
-    private func stepping(
-        _ item: Data, in bounds: CGRect, by step: CGSize, count: Int, cycle: Double, identity: UInt32
-    ) -> Data {
-        let reset = List.encodeOffsetAnimationItem(
-            from: .zero, to: step, animation: .infiniteLinear(duration: cycle / Double(count)),
-            childItems: [item], frame: bounds, identity: identity
-        )
-        let slide = CGSize(width: -step.width * CGFloat(count), height: -step.height * CGFloat(count))
-        return List.encodeOffsetAnimationItem(
-            from: .zero, to: slide, animation: .infiniteLinear(duration: cycle),
-            childItems: [reset], frame: bounds, identity: identity + 1
         )
     }
 }

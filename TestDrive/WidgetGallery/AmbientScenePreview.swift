@@ -26,7 +26,8 @@ struct AmbientScenePreview: UIViewRepresentable {
             backgroundColor = UIColor(red: 0.078, green: 0.043, blue: 0.027, alpha: 1)
             for (layer, _) in layers { layer.removeFromSuperlayer() }
             layers.removeAll(keepingCapacity: true)
-            for (index, sheet) in scene.layers(for: size).enumerated() {
+            let sheets = scene.layers(for: size)
+            for (index, sheet) in sheets.enumerated() {
                 let tile = sheet.tile
                 let width = tile.width * CGFloat(sheet.columns)
                 let height = tile.height * CGFloat(sheet.rows)
@@ -50,6 +51,16 @@ struct AmbientScenePreview: UIViewRepresentable {
                     animation.duration = sheet.duration
                     animation.repeatCount = .infinity
                     content.add(animation, forKey: "scene")
+                    if sheet.driftDuration > 0 {
+                        let drift = CABasicAnimation(keyPath: "transform.translation")
+                        drift.fromValue = NSValue(cgSize: CGSize(width: -sheet.drift.width, height: -sheet.drift.height))
+                        drift.toValue = NSValue(cgSize: sheet.drift)
+                        drift.duration = sheet.driftDuration
+                        drift.autoreverses = true
+                        drift.repeatCount = .infinity
+                        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                        content.add(drift, forKey: "drift")
+                    }
                 }
                 layers.append((content, sheet.viewport))
                 if scene == .hourglass && index == 0 {
@@ -60,7 +71,7 @@ struct AmbientScenePreview: UIViewRepresentable {
                 }
             }
             clipsToBounds = true
-            for sprite in scene.sprites(in: scene.layers(for: size)[0].tile, animated: !reduceMotion) {
+            for sprite in scene.sprites(in: sheets[0].tile, animated: !reduceMotion) {
                 let container = CALayer()
                 let image = CALayer()
                 image.frame = CGRect(origin: .zero, size: sprite.frame.size)

@@ -1,4 +1,4 @@
-// swiftc Shared/Scenes/AmbientScene.swift Tools/BakeAmbient.swift -o /tmp/BakeAmbient
+// swiftc Shared/Scenes/AmbientScene.swift Tools/Boids.swift Tools/BakeAmbient.swift -o /tmp/BakeAmbient
 import Foundation
 import ImageIO
 import MetalKit
@@ -18,7 +18,7 @@ struct BakeAmbient {
         for scene in AmbientScene.allCases where CommandLine.arguments.count == 1 || CommandLine.arguments.contains(scene.rawValue) {
             let name = scene == .flock ? "FlockSky" : scene.rawValue
             let source: String
-            if scene == .cabin || scene == .hearth {
+            if scene == .cabin {
                 source = """
                 float3 radiance(texture2d<float> photo, float2 uv, float cycle) {
                     return photo.sample(surface, uv, level(1.0)).rgb;
@@ -31,6 +31,20 @@ struct BakeAmbient {
                 URL: folder.appending(path: scene.rawValue + ".jpg"),
                 options: [.SRGB: false, .generateMipmaps: true, .origin: MTKTextureLoader.Origin.topLeft]
             )
+            if scene.usesLoop {
+                let frame = CGSize(width: AmbientScene.width, height: AmbientScene.height)
+                try render(queue: queue, source: common + "\n" + source, photo: photo, name: scene.asset,
+                           size: frame, columns: AmbientScene.columns, rows: AmbientScene.rows)
+                if scene == .flock {
+                    let shader = try String(contentsOf: folder.appending(path: "Flock.metal"), encoding: .utf8)
+                    for flight in AmbientScene.flightDurations.indices {
+                        try render(queue: queue, source: shader, photo: nil, name: "Flight\(flight)",
+                                   size: AmbientScene.flightSize, columns: AmbientScene.columns,
+                                   rows: AmbientScene.flightRows, flight: flight)
+                    }
+                }
+                continue
+            }
             try render(queue: queue, source: common + "\n" + source, photo: photo, name: scene.asset)
             if scene == .halloweenMoon {
                 for band in 0...1 {
@@ -44,16 +58,17 @@ struct BakeAmbient {
         try bakeDetails()
     }
 
-    private static func render(queue: MTLCommandQueue, source: String, photo: MTLTexture, name: String,
-                               kernelName: String = "render") throws {
-        let overlay = kernelName != "render"
-        let size = CGSize(width: 960, height: 448)
+    private static func render(
+        queue: MTLCommandQueue, source: String, photo: MTLTexture?, name: String, kernelName: String = "render",
+        size: CGSize = CGSize(width: 960, height: 448), columns: Int = 1, rows: Int = 1, flight: Int? = nil
+    ) throws {
+        let overlay = kernelName != "render" || flight != nil
         let device = queue.device
         let library = try device.makeLibrary(source: source, options: nil)
         guard let kernel = library.makeFunction(name: kernelName) else { throw RenderError.pipeline }
         let pipeline = try device.makeComputePipelineState(function: kernel)
-        let width = Int(size.width)
-        let height = Int(size.height)
+        let width = Int(size.width) * columns
+        let height = Int(size.height) * rows
         let spec = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false
         )
@@ -67,6 +82,17 @@ struct BakeAmbient {
         encoder.setTexture(photo, index: 0)
         encoder.setTexture(texture, index: 1)
         encoder.setBytes(&tileSize, length: MemoryLayout.size(ofValue: tileSize), index: 0)
+        if let flight {
+            let poses = Boids.poses(flight: flight, frames: columns * rows, duration: AmbientScene.flightDurations[flight])
+            let birds = poses.withUnsafeBytes { bytes -> MTLBuffer? in
+                guard let base = bytes.baseAddress else { return nil }
+                return device.makeBuffer(bytes: base, length: bytes.count, options: .storageModeShared)
+            }
+            guard let birds else { throw RenderError.output }
+            var count = UInt32(Boids.count)
+            encoder.setBuffer(birds, offset: 0, index: 1)
+            encoder.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 2)
+        }
         encoder.dispatchThreads(
             MTLSize(width: width, height: height, depth: 1),
             threadsPerThreadgroup: MTLSize(width: 16, height: 8, depth: 1)
@@ -111,26 +137,6 @@ extension BakeAmbient {
             guard let source = CGImageSourceCreateWithURL(URL(filePath: "Tools/Scenes/\(name).png") as CFURL, nil),
                   let fish = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw RenderError.output }
             try sprite(name) { $0.draw(fish, in: CGRect(x: 0, y: 0, width: 256, height: 256)) }
-        }
-        try sprite("Swallow") { c in
-            c.setFillColor(gray: 0.08, alpha: 1)
-            c.move(to: CGPoint(x: 0, y: 250))
-            c.addQuadCurve(to: CGPoint(x: 128, y: 82), control: CGPoint(x: 90, y: 230))
-            c.addQuadCurve(to: CGPoint(x: 256, y: 246), control: CGPoint(x: 168, y: 238))
-            c.addQuadCurve(to: CGPoint(x: 128, y: 0), control: CGPoint(x: 176, y: 170))
-            c.addQuadCurve(to: .init(x: 0, y: 250), control: .init(x: 80, y: 150))
-            c.fillPath()
-        }
-        try sprite("Flame") { c in
-            c.move(to: .init(x: 170, y: 256))
-            c.addCurve(to: .init(x: 36, y: 40), control1: .init(x: 222, y: 160), control2: .init(x: -20, y: 122))
-            c.addCurve(to: .init(x: 170, y: 256), control1: .init(x: 180, y: -50), control2: .init(x: 255, y: 68))
-            c.clip()
-            let colors = [CGColor(red: 1, green: 1, blue: 0.65, alpha: 1),
-                          CGColor(red: 1, green: 0.48, blue: 0.01, alpha: 0.87),
-                          CGColor(red: 1, green: 0.15, blue: 0, alpha: 0)]
-            let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: nil)!
-            c.drawLinearGradient(gradient, start: .zero, end: .init(x: 0, y: 256), options: [])
         }
         for name in ["Mist", "Glow", "Flake", "Ripple", "Bubble"] {
             try sprite(name) { c in

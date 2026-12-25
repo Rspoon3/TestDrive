@@ -40,3 +40,28 @@ nonisolated extension ChronoArchiveWriter {
         return finalize()
     }
 }
+
+nonisolated extension DisplayListArchiveBuilder {
+    private static func linearComponent(_ value: CGFloat) -> Float {
+        Float(value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4))
+    }
+
+    // Match the solid fill in WidgetKit's SwiftUI templates. ChronoArchiveKit 0.0.1
+    // writes content tag 5, which fails to decode here, including inside a mask.
+    static func encodeSceneFill(color: ChronoRGBA, frame: CGRect, identity: UInt32) -> Data {
+        ChronoProtobufEncoder.encode { item in
+            item.messageField(1) { content in
+                content.messageField(1) { value in
+                    value.messageField(1) { fill in
+                        fill.float32Field(1, linearComponent(color.r), omitZero: true)
+                        fill.float32Field(2, linearComponent(color.g), omitZero: true)
+                        fill.float32Field(3, linearComponent(color.b), omitZero: true)
+                        fill.float32Field(5, Float(color.a))
+                    }
+                }
+            }
+            item.dataField(3, encodeRect(frame))
+            item.varintField(4, UInt64(identity))
+        }
+    }
+}

@@ -162,7 +162,7 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
             Details(
                 displayName: "Above the Clouds",
                 summary: "A flock of birds banks through the clouds at sunset.",
-                effects: ["V formations", "Wingbeats", "Layered flight"],
+                effects: ["Boids flocking", "Wingbeats", "Cloud shadows"],
                 isCountdown: false,
                 reloadInterval: 900,
                 renderer: .scene(.flock)
@@ -207,7 +207,7 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
             Details(
                 displayName: "Ambient Fireplace",
                 summary: "Flames curl around charred logs in a glowing brick hearth.",
-                effects: ["Dancing flames", "Glowing embers", "Flickering light"],
+                effects: ["Metal flames", "Glowing embers", "Flickering light"],
                 isCountdown: false,
                 reloadInterval: 900,
                 renderer: .scene(.hearth)
