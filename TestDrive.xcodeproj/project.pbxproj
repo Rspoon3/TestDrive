@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		941184C630DF0732003C39F8 /* ClocksyKit in Frameworks */ = {isa = PBXBuildFile; productRef = 941184C530DF0732003C39F8 /* ClocksyKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		9483721C2EAE6B2F0094674D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -17,6 +21,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		941184C330DF0732003C39F8 /* ClocksyCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = ClocksyCore; sourceTree = "<group>"; };
 		9483720E2EAE6B2E0094674D /* TestDrive.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TestDrive.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9483721B2EAE6B2F0094674D /* TestDriveTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TestDriveTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -39,6 +44,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				941184C630DF0732003C39F8 /* ClocksyKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -55,6 +61,7 @@
 		948372052EAE6B2E0094674D = {
 			isa = PBXGroup;
 			children = (
+				941184C330DF0732003C39F8 /* ClocksyCore */,
 				948372102EAE6B2E0094674D /* TestDrive */,
 				9483721E2EAE6B2F0094674D /* TestDriveTests */,
 				9483720F2EAE6B2E0094674D /* Products */,
@@ -90,6 +97,7 @@
 			);
 			name = TestDrive;
 			packageProductDependencies = (
+				941184C530DF0732003C39F8 /* ClocksyKit */,
 			);
 			productName = TestDrive;
 			productReference = 9483720E2EAE6B2E0094674D /* TestDrive.app */;
@@ -145,6 +153,9 @@
 				Base,
 			);
 			mainGroup = 948372052EAE6B2E0094674D;
+			packageReferences = (
+				941184C430DF0732003C39F8 /* XCLocalSwiftPackageReference "ClocksyCore" */,
+			);
 			minimizedProjectReferenceProxies = 1;
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9483720F2EAE6B2E0094674D /* Products */;
@@ -460,6 +471,20 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		941184C430DF0732003C39F8 /* XCLocalSwiftPackageReference "ClocksyCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ClocksyCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		941184C530DF0732003C39F8 /* ClocksyKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ClocksyKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 948372062EAE6B2E0094674D /* Project object */;
 }
