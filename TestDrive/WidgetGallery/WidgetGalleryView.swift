@@ -20,7 +20,7 @@ struct WidgetGalleryView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 20) {
-                        Text("Previews animate here. Add the real widgets from the Home Screen widget picker (search \"TestDrive\").")
+                        Text("Previews animate here. To put one on your Home Screen, add the Animated Widget from the widget picker (search \"TestDrive\"), then touch and hold it, tap Edit Widget, and choose which one to show.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -48,6 +48,8 @@ struct WidgetGalleryView: View {
                     .pickerStyle(.segmented)
                     .frame(width: 160)
                 }
+                // The segmented control draws its own glass. Without this, the toolbar adds a second capsule behind it.
+                .sharedBackgroundVisibility(.hidden)
             }
             .onOpenURL { url in
                 viewModel.handle(url: url)
@@ -66,6 +68,11 @@ struct WidgetGalleryView: View {
     @ViewBuilder
     private func Preview(_ widget: TestWidget) -> some View {
         switch widget.renderer {
+        case .fireworks:
+            let size = viewModel.family.defaultPointSize
+            CityFireworksView()
+                .aspectRatio(size.width / size.height, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: 22))
         case .scene(let scene):
             let size = viewModel.family.defaultPointSize
             AmbientScenePreview(scene: scene, size: size)

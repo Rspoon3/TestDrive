@@ -15,7 +15,6 @@ struct BakeAmbient {
         let folder = URL(filePath: "Tools/Scenes", directoryHint: .isDirectory)
         let common = try String(contentsOf: folder.appending(path: "Scene.metal"), encoding: .utf8)
         for scene in AmbientScene.allCases where CommandLine.arguments.count == 1 || CommandLine.arguments.contains(scene.rawValue) {
-            if scene == .fireworks { continue } // Uses the SpriteKit renderer in BakeFireworks.swift.
             let name = scene == .flock ? "FlockSky" : scene.rawValue
             let source = try String(contentsOf: folder.appending(path: name + ".metal"), encoding: .utf8)
             let photo = try loader.newTexture(

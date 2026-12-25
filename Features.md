@@ -27,6 +27,16 @@ The last three widgets never expire: **Aperture** counts down to the next Januar
 - **Layer dedupe.** The compiler stores identical image layers once. `LayerSeparator` splits each clock into a constant layer (dial, labels) and per-entry digit layers.
 - **Gallery previews** (`CountdownPreview`) rebuild a single entry every second, since the preview renderer animates against an absolute clock rather than an entry's start.
 
+## One Configurable Widget
+
+The widget picker shows a single **Animated Widget**, in small and medium. Touch and hold it, tap **Edit Widget**, and choose which animated widget it displays. The list is built from `TestWidget.allCases`, so adding a widget to that enum adds it to the picker.
+
+- **How it works.** The widget is an `AppIntentConfiguration` shell (`ConfigurableWidget`) whose only content is `.widgetURL(<chosen widget's deep link>)`. WidgetKit writes that URL into the template archive the hook receives, and `TestWidget(templateArchive:)` reads it back out to decide what to compile. The same URL is what opens the app on that widget when tapped.
+- **Fallback.** If the link can't be read, the hook compiles the featured widget (`TestWidget.featured`, the first case) instead of leaving the widget blank.
+- **Reload.** Each choice sets its own reload interval, so a countdown asks for a fresh timeline when its archive runs out.
+- **Replaces** the 19 separate per-widget kinds. Widgets already placed from the old list will show as unavailable and need re-adding.
+- **Not verified on a device.** The link-in-template channel depends on WidgetKit storing the URL as plain text in the template. The selection logic is unit tested, but confirm on a device that changing Edit Widget changes the animation.
+
 ## Widget Gallery
 
 The app's root screen. Shows an animated in-app preview of every test widget (small or medium), its effect list, and the size and validity of its compiled archive. Tapping a widget on the Home Screen opens the app via `testdrive://widget/<name>` and highlights that widget.

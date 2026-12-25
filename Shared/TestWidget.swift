@@ -8,10 +8,10 @@ import Foundation
 /// so `TestWidget.orbit.displayName` reads like a stored property.
 @dynamicMemberLookup
 nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
+    case fireworks
     case aquarium
     case halloweenMoon
     case flock
-    case fireworks
     case hourglass
     case snowyCabin
     case japaneseGarden
@@ -54,6 +54,7 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
         case document((_ deepLink: String, _ now: Date, _ entryCount: Int) -> ChronoDocument)
         case splitFlap(metal: Bool)
         case scene(AmbientScene)
+        case fireworks
     }
 
     // MARK: - Identity
@@ -80,6 +81,9 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
         request: ChronoArchiveCompiler.CompileRequest, entryCount: Int? = nil, animate: Bool = true
     ) throws -> (data: Data, hotspots: Int) {
         switch details.renderer {
+        case .fireworks:
+            guard let url = URL(string: deepLink) else { throw URLError(.badURL) }
+            return (try CityFireworksArchive().compile(request: request, url: url, animate: animate), 0)
         case .scene(let scene):
             guard let url = URL(string: deepLink) else { throw URLError(.badURL) }
             return (try scene.compile(request: request, url: url, animate: animate, entryCount: entryCount), 0)
@@ -167,10 +171,10 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
             Details(
                 displayName: "City Fireworks",
                 summary: "Fireworks light up the night sky over a waterfront skyline.",
-                effects: ["Six bursts", "Spark trails", "Water reflections"],
+                effects: ["Metal particles", "Six bursts", "Water reflections"],
                 isCountdown: false,
                 reloadInterval: 900,
-                renderer: .scene(.fireworks)
+                renderer: .fireworks
             )
         case .snowyCabin:
             Details(

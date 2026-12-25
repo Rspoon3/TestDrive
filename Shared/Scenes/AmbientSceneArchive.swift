@@ -27,39 +27,14 @@ nonisolated extension AmbientScene {
                 items.append(try sand.archiveItem(writer: writer, animated: runs))
             }
         }
-        let rootID: UInt32 = 200
-        let link = try ChronoTemplateExtractor.encodeWidgetURLModifierPlist(url: url, identity: rootID, size: size)
-        let root = List.encodeArchivableModifierItem(
-            factoryID: "WidgetKit.WidgetURLModifier", bplistAttachmentIndex: writer.addAttachment(link),
-            childItems: items, frame: bounds, identity: rootID
-        )
-        let state = writer.addAttachment(List.encodeState(size: size, rootItems: [root]))
-        let permutations = try ChronoTemplateExtractor.resolveEnvironmentPermutations(
-            templateAuxiliaryPlist: request.templateAuxiliaryPlist
-        )
-        let view: [String: Any] = [
-            "containsInteractiveControls": false, "containsPrivacyRedactions": false,
-            "supportsForeground": false, "url": ["relative": url.absoluteString],
-        ]
         let count = self == .hourglass && !request.isPlaceholder ? max(1, entryCount ?? 6) : 1
         let dates = (0..<count).map { offset in
             request.isPlaceholder ? Date.distantPast : request.baseDate.addingTimeInterval(duration * Double(offset))
         }
-        let stateCount = permutations.count * count
-        let auxiliary = try ChronoTemplateExtractor.buildAuxiliaryDataPlist(
-            templateAuxiliaryPlist: request.templateAuxiliaryPlist, baseDate: request.baseDate,
-            reloadIntervalSeconds: self == .hourglass ? count * Int(duration) : 900, isPlaceholder: request.isPlaceholder,
-            widgetKind: request.widgetKind, family: request.family,
-            containerBundleID: request.containerBundleID, extensionBundleID: request.extensionBundleID,
-            entryDates: dates,
-            viewMetadata: Array(repeating: view, count: stateCount)
+        return try writer.finishWidget(
+            items: items, request: request, url: url, dates: dates,
+            reloadInterval: self == .hourglass ? count * Int(duration) : 900
         )
-        let metadata = ChronoArchiveMetadata(
-            stateAttachments: Array(repeating: state, count: stateCount),
-            dataAttachment: writer.addAttachment(auxiliary)
-        )
-        writer.addAttachment(try JSONEncoder().encode(metadata), deduplicate: false)
-        return writer.finalize()
     }
 
     private func layerItem(_ layer: Layer, texture: Int, identity: UInt32, animate: Bool) -> Data {

@@ -5,7 +5,6 @@ nonisolated enum AmbientScene: String, CaseIterable, Sendable {
     case aquarium = "Aquarium"
     case halloweenMoon = "HalloweenMoon"
     case flock = "Flock"
-    case fireworks = "Fireworks"
     case garden = "Garden"
     case hearth = "Hearth"
     case cabin = "Cabin"
@@ -46,7 +45,6 @@ nonisolated enum AmbientScene: String, CaseIterable, Sendable {
         case .aquarium: 7
         case .halloweenMoon: 21.6
         case .flock: 12
-        case .fireworks: 3
         case .garden: 4
         case .hearth: 2.4
         case .cabin: 3
