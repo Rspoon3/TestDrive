@@ -26,6 +26,9 @@ struct TestDriveWidgetBundle: WidgetBundle {
     // MARK: - Body
 
     var body: some Widget {
+        CityFireworksWidget()
+        HourglassWidget()
+        SnowyCabinWidget()
         JapaneseGardenWidget()
         FireplaceWidget()
         LivingWeatherWidget()

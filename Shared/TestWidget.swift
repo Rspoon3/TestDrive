@@ -8,6 +8,9 @@ import Foundation
 /// so `TestWidget.orbit.displayName` reads like a stored property.
 @dynamicMemberLookup
 nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
+    case fireworks
+    case hourglass
+    case snowyCabin
     case japaneseGarden
     case fireplace
     case livingWeather
@@ -76,7 +79,7 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
         switch details.renderer {
         case .scene(let scene):
             guard let url = URL(string: deepLink) else { throw URLError(.badURL) }
-            return (try scene.compile(request: request, url: url, animate: animate), 0)
+            return (try scene.compile(request: request, url: url, animate: animate, entryCount: entryCount), 0)
         case .document(let makeDocument):
             // Countdown animations step on whole seconds, so the timeline must start on one.
             var request = request
@@ -130,6 +133,33 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
 
     private var details: Details {
         switch self {
+        case .fireworks:
+            Details(
+                displayName: "City Fireworks",
+                summary: "Fireworks light up the night sky over a waterfront skyline.",
+                effects: ["Six bursts", "Spark trails", "Water reflections"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.fireworks)
+            )
+        case .snowyCabin:
+            Details(
+                displayName: "Snowy Cabin",
+                summary: "Snow falls through the pines outside a warmly lit mountain cabin.",
+                effects: ["Drifting snow", "Chimney smoke", "Window light"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.cabin)
+            )
+        case .hourglass:
+            Details(
+                displayName: "Hourglass",
+                summary: "Golden sand measures a repeating five-minute countdown.",
+                effects: ["Falling grains", "Changing sand levels", "Live countdown"],
+                isCountdown: true,
+                reloadInterval: 1800,
+                renderer: .scene(.hourglass)
+            )
         case .japaneseGarden:
             Details(
                 displayName: "Miniature Japanese Garden",

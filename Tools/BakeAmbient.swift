@@ -15,6 +15,7 @@ struct BakeAmbient {
         let folder = URL(filePath: "Tools/Scenes", directoryHint: .isDirectory)
         let common = try String(contentsOf: folder.appending(path: "Scene.metal"), encoding: .utf8)
         for scene in AmbientScene.allCases where CommandLine.arguments.count == 1 || CommandLine.arguments.contains(scene.rawValue) {
+            if scene == .fireworks { continue } // Uses the SpriteKit renderer in BakeFireworks.swift.
             let source = try String(contentsOf: folder.appending(path: scene.rawValue + ".metal"), encoding: .utf8)
             let library = try device.makeLibrary(source: common + "\n" + source, options: nil)
             guard let kernel = library.makeFunction(name: "render") else { throw RenderError.pipeline }
@@ -23,8 +24,8 @@ struct BakeAmbient {
                 URL: folder.appending(path: scene.rawValue + ".jpg"),
                 options: [.SRGB: false, .generateMipmaps: true, .origin: MTKTextureLoader.Origin.topLeft]
             )
-            let width = AmbientScene.width * AmbientScene.columns
-            let height = AmbientScene.height * AmbientScene.rows
+            let width = AmbientScene.width * (scene == .hourglass ? 2 : AmbientScene.columns)
+            let height = AmbientScene.height * (scene == .hourglass ? 2 : AmbientScene.rows)
             let spec = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false
             )
@@ -34,6 +35,7 @@ struct BakeAmbient {
                   let buffer = queue.makeCommandBuffer(),
                   let encoder = buffer.makeComputeCommandEncoder() else { throw RenderError.device }
             var tileSize = SIMD2<UInt32>(UInt32(AmbientScene.width), UInt32(AmbientScene.height))
+            if scene == .hourglass { tileSize = SIMD2(UInt32(width), UInt32(height)) }
             encoder.setComputePipelineState(pipeline)
             encoder.setTexture(photo, index: 0)
             encoder.setTexture(texture, index: 1)
