@@ -86,8 +86,14 @@ nonisolated extension AmbientScene {
             )
         }
         let mask = List.encodeColorFillItem(color: .white, frame: bounds, identity: identity + 5)
-        return List.encodeMaskItem(
+        let clipped = List.encodeMaskItem(
             maskItems: [mask], childItems: [content], frame: layer.viewport, identity: identity + 6
+        )
+        guard animate && layer.driftDuration > 0 else { return clipped }
+        return List.encodeOffsetAnimationItem(
+            from: CGSize(width: -layer.drift.width, height: -layer.drift.height), to: layer.drift,
+            animation: .infiniteEaseInOut(duration: layer.driftDuration),
+            childItems: [clipped], frame: bounds, identity: identity + 7
         )
     }
 

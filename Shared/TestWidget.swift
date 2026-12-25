@@ -8,6 +8,9 @@ import Foundation
 /// so `TestWidget.orbit.displayName` reads like a stored property.
 @dynamicMemberLookup
 nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
+    case aquarium
+    case halloweenMoon
+    case flock
     case fireworks
     case hourglass
     case snowyCabin
@@ -133,6 +136,33 @@ nonisolated enum TestWidget: String, CaseIterable, Identifiable, Sendable {
 
     private var details: Details {
         switch self {
+        case .aquarium:
+            Details(
+                displayName: "Aquarium",
+                summary: "Angelfish glide among neon tetras in a sunlit planted aquarium.",
+                effects: ["Swimming fish", "Rising bubbles", "Underwater light"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.aquarium)
+            )
+        case .halloweenMoon:
+            Details(
+                displayName: "Halloween Moon",
+                summary: "A silver moon peeks through banks of drifting gray clouds.",
+                effects: ["Moonlight", "Layered clouds"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.halloweenMoon)
+            )
+        case .flock:
+            Details(
+                displayName: "Above the Clouds",
+                summary: "A flock of birds banks through the clouds at sunset.",
+                effects: ["Boids flocking", "Wingbeats", "Cloud shadows"],
+                isCountdown: false,
+                reloadInterval: 900,
+                renderer: .scene(.flock)
+            )
         case .fireworks:
             Details(
                 displayName: "City Fireworks",

@@ -50,6 +50,16 @@ struct AmbientScenePreview: UIViewRepresentable {
                     animation.duration = sheet.duration
                     animation.repeatCount = .infinity
                     content.add(animation, forKey: "scene")
+                    if sheet.driftDuration > 0 {
+                        let drift = CABasicAnimation(keyPath: "transform.translation")
+                        drift.fromValue = NSValue(cgSize: CGSize(width: -sheet.drift.width, height: -sheet.drift.height))
+                        drift.toValue = NSValue(cgSize: sheet.drift)
+                        drift.duration = sheet.driftDuration
+                        drift.autoreverses = true
+                        drift.repeatCount = .infinity
+                        drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                        content.add(drift, forKey: "drift")
+                    }
                 }
                 layers.append((content, sheet.viewport))
                 if scene == .hourglass && index == 0 {
