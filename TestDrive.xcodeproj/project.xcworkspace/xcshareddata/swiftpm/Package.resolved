@@ -1,0 +1,15 @@
+{
+  "originHash" : "79bcda54eee46e983c1b14fc827ac434ef9b920bd0f295a5995d7d997bcaf37e",
+  "pins" : [
+    {
+      "identity" : "chronoarchivekit",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/OpenSwiftUIProject/ChronoArchiveKit.git",
+      "state" : {
+        "revision" : "ab9e1184f97c3e5b19b208efce6a68638c341552",
+        "version" : "0.0.1"
+      }
+    }
+  ],
+  "version" : 3
+}
