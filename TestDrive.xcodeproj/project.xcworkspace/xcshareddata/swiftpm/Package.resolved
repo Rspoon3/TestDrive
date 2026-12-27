@@ -1,0 +1,24 @@
+{
+  "originHash" : "9766a6f2041c081d51475e49a45ef2a4f3594ccb0b5d721fa1e413fdd3c8a295",
+  "pins" : [
+    {
+      "identity" : "emitterbehaviors",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Rspoon3/EmitterBehaviors.git",
+      "state" : {
+        "revision" : "284a5ef40d7e4869ffb659b30254fc10fcb9579a",
+        "version" : "1.0.0"
+      }
+    },
+    {
+      "identity" : "sfsymbols",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Rspoon3/SFSymbols.git",
+      "state" : {
+        "revision" : "35bfc5e2b234dcb7a2917767230871870ad5cdb9",
+        "version" : "3.3.0"
+      }
+    }
+  ],
+  "version" : 3
+}

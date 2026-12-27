@@ -5,17 +5,32 @@
 //  Created by Ricky Witherspoon on 10/26/25.
 //
 
+import SFSymbols
 import SwiftUI
 
 struct ContentView: View {
+    // MARK: - Body
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        TabView {
+            Tab {
+                ConfettiTabView()
+            } label: {
+                Label("Confetti", symbol: .sparkles)
+            }
+
+            Tab {
+                SwiftUIConfettiTabView()
+            } label: {
+                Label("SwiftUI", symbol: .sparkle)
+            }
+
+            Tab {
+                MetalConfettiTabView()
+            } label: {
+                Label("Metal", symbol: .star)
+            }
         }
-        .padding()
     }
 }
 

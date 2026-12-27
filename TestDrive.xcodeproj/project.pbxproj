@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		948220A42E934252003E8338 /* SFSymbols in Frameworks */ = {isa = PBXBuildFile; productRef = 948220A32E934252003E8338 /* SFSymbols */; };
+		94A0C0DE2FB000030011AA03 /* EmitterBehaviors in Frameworks */ = {isa = PBXBuildFile; productRef = 94A0C0DE2FB000020011AA02 /* EmitterBehaviors */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		9483721C2EAE6B2F0094674D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -39,6 +44,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				94A0C0DE2FB000030011AA03 /* EmitterBehaviors in Frameworks */,
+				948220A42E934252003E8338 /* SFSymbols in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -90,6 +97,8 @@
 			);
 			name = TestDrive;
 			packageProductDependencies = (
+				94A0C0DE2FB000020011AA02 /* EmitterBehaviors */,
+				948220A32E934252003E8338 /* SFSymbols */,
 			);
 			productName = TestDrive;
 			productReference = 9483720E2EAE6B2E0094674D /* TestDrive.app */;
@@ -146,6 +155,10 @@
 			);
 			mainGroup = 948372052EAE6B2E0094674D;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				94A0C0DE2FB000010011AA01 /* XCRemoteSwiftPackageReference "EmitterBehaviors" */,
+				948220A22E934252003E8338 /* XCRemoteSwiftPackageReference "SFSymbols" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 9483720F2EAE6B2E0094674D /* Products */;
 			projectDirPath = "";
@@ -460,6 +473,38 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		948220A22E934252003E8338 /* XCRemoteSwiftPackageReference "SFSymbols" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Rspoon3/SFSymbols";
+			requirement = {
+				kind = exactVersion;
+				version = 3.3.0;
+			};
+		};
+		94A0C0DE2FB000010011AA01 /* XCRemoteSwiftPackageReference "EmitterBehaviors" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Rspoon3/EmitterBehaviors.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		948220A32E934252003E8338 /* SFSymbols */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 948220A22E934252003E8338 /* XCRemoteSwiftPackageReference "SFSymbols" */;
+			productName = SFSymbols;
+		};
+		94A0C0DE2FB000020011AA02 /* EmitterBehaviors */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 94A0C0DE2FB000010011AA01 /* XCRemoteSwiftPackageReference "EmitterBehaviors" */;
+			productName = EmitterBehaviors;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 948372062EAE6B2E0094674D /* Project object */;
 }
