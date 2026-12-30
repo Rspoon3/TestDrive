@@ -3,6 +3,8 @@
 <plist version="1.0">
 <dict>
 	<!-- Merged with the keys generated from build settings (GENERATE_INFOPLIST_FILE = YES). -->
+	<key>NSCameraUsageDescription</key>
+	<string>Show the live picture from your USB borescope camera.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save photos and videos from the endoscope camera to your library.</string>
 	<key>UISupportedExternalAccessoryProtocols</key>

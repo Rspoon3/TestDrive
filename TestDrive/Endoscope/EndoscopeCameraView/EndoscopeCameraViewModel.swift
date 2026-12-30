@@ -3,6 +3,7 @@
 //  TestDrive
 //
 
+import AVFoundation
 import CoreGraphics
 import ExternalAccessory
 import Observation
@@ -72,8 +73,8 @@ final class EndoscopeCameraViewModel {
     /// The result of the most recent capture. Clears itself after a few seconds.
     private(set) var notice: Notice?
 
-    /// What the camera reported about itself during the handshake.
-    private(set) var deviceInfo: EndoscopeDeviceInfo?
+    /// One line describing the connected camera, for the diagnostics panel.
+    private(set) var deviceSummary: String?
 
     /// Frames decoded during the last full second.
     private(set) var framesPerSecond = 0
@@ -81,7 +82,18 @@ final class EndoscopeCameraViewModel {
     /// Human-readable summary of every accessory iOS currently reports. Helps when nothing connects.
     private(set) var accessorySummaries: [String] = []
 
+    /// Why nothing is showing up, when the likely reason is a limit of the device rather than the camera.
+    var searchHint: String? {
+        guard status == .searching,
+              UIDevice.current.userInterfaceIdiom == .phone,
+              UVCCameraSession.attachedDevices.isEmpty
+        else { return nil }
+
+        return "iPhone can't read standard USB video (UVC) cameras. Apple supports them on iPad only. Cameras that use Apple's MFi accessory protocol still work."
+    }
+
     private var session: EndoscopeSession?
+    private var uvcSession: UVCCameraSession?
     private var generation = 0
     private var observers: [NSObjectProtocol] = []
     private var wasButtonPressed = false
@@ -114,6 +126,12 @@ final class EndoscopeCameraViewModel {
                     MainActor.assumeIsolated { self?.accessoriesChanged() }
                 },
                 center.addObserver(forName: .EAAccessoryDidDisconnect, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.accessoriesChanged() }
+                },
+                center.addObserver(forName: AVCaptureDevice.wasConnectedNotification, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.accessoriesChanged() }
+                },
+                center.addObserver(forName: AVCaptureDevice.wasDisconnectedNotification, object: nil, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.accessoriesChanged() }
                 },
             ]
@@ -213,21 +231,28 @@ final class EndoscopeCameraViewModel {
     }
 
     private func accessoriesChanged() {
+        let uvcDevices = UVCCameraSession.attachedDevices
+
         accessorySummaries = EAAccessoryManager.shared().connectedAccessories.map {
             "\($0.name) · \($0.manufacturer) · \($0.protocolStrings.joined(separator: ", "))"
+        } + uvcDevices.map {
+            "\($0.localizedName) · USB video (UVC) · \($0.modelID)"
         }
 
-        guard let endoscope else {
+        // The MFi "supercamera" wins if present; otherwise use any standard USB video camera.
+        if let endoscope {
+            guard session == nil, uvcSession == nil else { return }
+            connect(to: endoscope)
+        } else if let device = uvcDevices.first {
+            guard session == nil, uvcSession == nil else { return }
+            connect(to: device)
+        } else {
             if isRecording {
                 stopRecording()
             }
             endSession()
             status = .searching
-            return
         }
-
-        guard session == nil else { return }
-        connect(to: endoscope)
     }
 
     private func connect(to accessory: EAAccessory) {
@@ -235,10 +260,7 @@ final class EndoscopeCameraViewModel {
         let token = generation
 
         status = .connecting(name: accessory.name.isEmpty ? "Endoscope" : accessory.name)
-        deviceInfo = nil
-        rawImage = nil
-        displayImage = nil
-        wasButtonPressed = false
+        resetPicture()
 
         let session = EndoscopeSession(accessory: accessory) { [weak self] event in
             Task { @MainActor [weak self] in
@@ -249,11 +271,64 @@ final class EndoscopeCameraViewModel {
         session.start()
     }
 
+    private func connect(to device: AVCaptureDevice) {
+        generation += 1
+        let token = generation
+
+        status = .connecting(name: device.localizedName)
+        resetPicture()
+
+        let session = UVCCameraSession(device: device) { [weak self] event in
+            Task { @MainActor [weak self] in
+                self?.handle(event, token: token)
+            }
+        }
+        uvcSession = session
+        session.start()
+    }
+
+    private func resetPicture() {
+        deviceSummary = nil
+        rawImage = nil
+        displayImage = nil
+        wasButtonPressed = false
+    }
+
     private func endSession() {
         generation += 1
         session?.stop()
         session = nil
+        uvcSession?.stop()
+        uvcSession = nil
         framesPerSecond = 0
+    }
+
+    private func handle(_ event: UVCCameraSession.Event, token: Int) {
+        guard token == generation else { return }
+
+        switch event {
+        case .started(let name, let width, let height):
+            deviceSummary = "\(name) · USB video (UVC) · \(width)×\(height)"
+            status = .streaming
+
+        case .frame(let image):
+            receive(image)
+
+        case .failed(let message):
+            if isRecording {
+                stopRecording()
+            }
+            uvcSession = nil
+            framesPerSecond = 0
+            status = .failed(message: message)
+        }
+    }
+
+    /// Shows a new raw frame from either kind of camera.
+    private func receive(_ image: CGImage) {
+        rawImage = image
+        refreshDisplayImage()
+        updateFrameRate()
     }
 
     private func handle(_ event: EndoscopeSession.Event, token: Int) {
@@ -265,13 +340,11 @@ final class EndoscopeCameraViewModel {
             break
 
         case .info(let info):
-            deviceInfo = info
+            deviceSummary = "\(info.vendor) \(info.product) · fw \(info.firmware) · \(info.width)×\(info.height)"
             status = .streaming
 
         case .frame(let image, let isButtonPressed, _):
-            rawImage = image
-            refreshDisplayImage()
-            updateFrameRate()
+            receive(image)
 
             // Treat the camera's physical button as a shutter: fire on the press, not the hold.
             if isButtonPressed, !wasButtonPressed {

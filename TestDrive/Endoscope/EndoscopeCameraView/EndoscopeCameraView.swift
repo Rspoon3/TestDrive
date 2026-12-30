@@ -312,6 +312,13 @@ struct EndoscopeCameraView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
 
+            if let hint = viewModel.searchHint {
+                Text(hint)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             if case .failed = viewModel.status {
                 Button("Try Again") {
                     viewModel.start()
@@ -324,12 +331,12 @@ struct EndoscopeCameraView: View {
     private func DiagnosticsSection() -> some View {
         DisclosureGroup("Diagnostics") {
             VStack(alignment: .leading, spacing: 6) {
-                if let info = viewModel.deviceInfo {
-                    Text("\(info.vendor) \(info.product) · fw \(info.firmware) · \(info.width)×\(info.height)")
+                if let summary = viewModel.deviceSummary {
+                    Text(summary)
                 }
 
                 if viewModel.accessorySummaries.isEmpty {
-                    Text("No external accessories reported by iOS.")
+                    Text("No USB cameras reported by iOS.")
                 } else {
                     ForEach(viewModel.accessorySummaries, id: \.self) { summary in
                         Text(summary)
